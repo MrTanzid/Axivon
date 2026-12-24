@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.DS_Store
+.agents/
+.claude/
+.codex/
+.impeccable/
+skills-lock.json
+git-commit-message.txt
+
+.vercel

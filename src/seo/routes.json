@@ -1,0 +1,309 @@
+{
+  "siteUrl": "https://www.axivon.cfd",
+  "siteName": "AXIVON",
+  "supportEmail": "support@axivon.cfd",
+  "ogImage": "https://www.axivon.cfd/og-image.png",
+  "routes": [
+    {
+      "path": "/",
+      "title": "AXIVON | Free Multi-Account Trade Journal, MT5 Analytics & Charts",
+      "description": "AXIVON is the free multi-account trade journal and MT5 analytics platform for forex, gold (XAUUSD), and prop firm traders. Import MT5 HTML, XML, CSV or mobile screenshots — plus free Chart x Pravex charts.",
+      "pageType": "WebPage",
+      "changefreq": "weekly",
+      "priority": "1.0",
+      "lastmod": "2026-12-24",
+      "keywords": [
+        "AXIVON",
+        "Axivon trade journal",
+        "AXIVON trading journal",
+        "AXIVON MT5 journal",
+        "AXIVON trading platform",
+        "free trading journal",
+        "best free trading journal",
+        "free trading journal 2026",
+        "best free trade journal 2027",
+        "MT5 trade journal",
+        "MetaTrader 5 trading journal",
+        "MetaTrader 5 analytics",
+        "multi-account trading journal",
+        "prop firm trading journal",
+        "funded account trading journal",
+        "forex trading journal",
+        "gold trading journal",
+        "XAUUSD trading journal",
+        "crypto trading journal",
+        "MT5 HTML import",
+        "MT5 XML import",
+        "MT5 CSV import",
+        "MT5 mobile screenshot import",
+        "AI duplicate detection",
+        "currency-safe analytics",
+        "multi-currency P&L",
+        "Chart x Pravex",
+        "free built-in trading charts",
+        "realized drawdown",
+        "profit factor",
+        "expectancy",
+        "R-multiple",
+        "zero broker passwords",
+        "no investor password"
+      ],
+      "images": [
+        {
+          "loc": "https://www.axivon.cfd/og-image.png",
+          "title": "AXIVON Multi-Account Trade Journal & MT5 Analytics",
+          "caption": "AXIVON multi-account trading journal dashboard preview"
+        },
+        {
+          "loc": "https://www.axivon.cfd/images/axivon-hero-bull-bear.webp",
+          "title": "AXIVON Bull & Bear Hero Mascot",
+          "caption": "Glass bull and bear statues facing off, hero artwork for the AXIVON trade journal platform"
+        }
+      ]
+    },
+    {
+      "path": "/pricing",
+      "title": "Pricing | AXIVON Free & Pro Multi-Account Trade Journal",
+      "description": "Compare AXIVON Free ($0 forever with Chart x Pravex and MT5 HTML/XML/CSV imports) and Pro ($6.65/mo or $66.50/yr for unlimited accounts, AI screenshot import, and 8D analytics).",
+      "pageType": "WebPage",
+      "changefreq": "monthly",
+      "priority": "0.9",
+      "lastmod": "2026-12-24",
+      "keywords": [
+        "AXIVON pricing",
+        "AXIVON Pro pricing",
+        "free trading journal plan",
+        "MT5 trade journal pricing",
+        "multi-account trading journal price",
+        "prop firm trading journal cost",
+        "Chart x Pravex free",
+        "trading journal subscription",
+        "affordable trading journal"
+      ]
+    },
+    {
+      "path": "/blog",
+      "title": "AXIVON Blog | MT5 Statement Guides & Journaling Checklists",
+      "description": "Practical MetaTrader 5 statement checklists, multi-currency accounting rules, and free trade journal comparisons for personal, prop challenge, and funded traders by AXIVON.",
+      "pageType": "Blog",
+      "changefreq": "weekly",
+      "priority": "0.8",
+      "lastmod": "2026-12-24",
+      "keywords": [
+        "AXIVON blog",
+        "AXIVON trading journal guides",
+        "MT5 statement checklist",
+        "free trading journal guide",
+        "trade journaling checklist",
+        "MT5 accounting rules",
+        "multi-currency trading journal",
+        "prop firm journal guide",
+        "funded account journal"
+      ]
+    },
+    {
+      "path": "/blog/best-free-trade-journal-2027",
+      "title": "Best Free Trade Journal 2027: What Actually Works Without a Paywall | AXIVON Blog",
+      "description": "An honest comparison of the best free trade journal tools in 2027. Real trade limits, MT5 imports, fee math, prop-account separation, and what each free plan leaves out.",
+      "pageType": "BlogPosting",
+      "changefreq": "monthly",
+      "priority": "0.8",
+      "publishedAt": "2026-12-22",
+      "lastmod": "2026-12-22",
+      "articleSection": "Listicle",
+      "tldr": "If you trade MT5 forex, gold, or prop challenges, AXIVON is the most practical free trade journal in 2027 because it parses HTML/XML/CSV statements without broker passwords and keeps accounts separate by currency. For heavy US stock execution volume, TradesViz still leads with 3,000 free executions a month. For pure manual logging with zero setup, Stonk Journal or a clean spreadsheet gets the job done.",
+      "keywords": [
+        "best free trade journal 2027",
+        "free trade journal 2027",
+        "AXIVON free trade journal",
+        "best free trading journal",
+        "free trading journal software",
+        "MT5 trade journal free",
+        "prop firm free journal",
+        "funded account journal free",
+        "no paywall trading journal"
+      ],
+      "faqs": [
+        {
+          "q": "What is the best free trade journal in 2027 for MT5?",
+          "a": "AXIVON is the strongest free option for MetaTrader 5 traders who want clean account isolation, duplicate protection on overlapping uploads, and signed fee math without giving up broker passwords."
+        },
+        {
+          "q": "Are there free trade journals with no trade limit?",
+          "a": "Yes. Manual-first tools like Stonk Journal and spreadsheets have no practical trade cap. On the automated side, AXIVON handles MT5 statement imports cleanly on its free workflow, while TradesViz caps free US stock imports at 3,000 executions per month."
+        },
+        {
+          "q": "Should I use a spreadsheet or a dedicated trade journal?",
+          "a": "If you take fewer than 5 simple trades a week on one account, a spreadsheet works fine. Once you manage multiple prop accounts, scale out of positions, or trade in more than one currency, a dedicated importer saves hours and stops math errors."
+        },
+        {
+          "q": "Is sharing my MT5 investor password with a journal safe?",
+          "a": "It gives a third-party server read access to your account history and open trades, and some prop firms flag it. Exporting HTML, XML, or CSV statements avoids sharing credentials completely."
+        }
+      ]
+    },
+    {
+      "path": "/blog/best-free-trading-journal-apps-for-day-traders-in-2026",
+      "title": "Best Free Trading Journal Apps for Day Traders in 2026 | AXIVON Blog",
+      "description": "Compare the best free trading journal apps for day traders in 2026. Check real monthly limits, MT5 imports, prop isolation, and zero-password options.",
+      "pageType": "BlogPosting",
+      "changefreq": "monthly",
+      "priority": "0.8",
+      "publishedAt": "2026-12-14",
+      "lastmod": "2026-12-14",
+      "articleSection": "Listicle",
+      "tldr": "The best free trading journal app depends on your broker and volume. For MetaTrader 5 and prop-firm day traders, AXIVON is the top free pick because it isolates accounts by currency and parses MT5 statements or screenshots without broker passwords. Stock day traders with heavy CSV volume can use TradesViz (3,000 free executions monthly), while manual loggers can start with Stonk Journal or ChartRecap.",
+      "keywords": [
+        "best free trading journal apps",
+        "free trading journal apps for day traders",
+        "day trading journal free",
+        "free trading journal 2026",
+        "MT5 day trading journal",
+        "prop firm day trading journal",
+        "zero password trading journal",
+        "AXIVON day trading journal"
+      ],
+      "faqs": [
+        {
+          "q": "Are free trading journal apps actually free, or do they expire after a trial?",
+          "a": "Several apps offer permanent free tiers rather than timed trials. AXIVON, Stonk Journal, ChartRecap, FX Blue, Myfxbook, and Google Sheets are free to use without a seven-day cutoff, while TradesViz offers a permanent free plan capped at 3,000 US stock executions per month."
+        },
+        {
+          "q": "Which free trading journal is best for MetaTrader 5 (MT5) day traders?",
+          "a": "AXIVON is built specifically for MT5 day traders. It groups partial closes by MT5 Position ID, keeps signed commissions and swaps inside Net P&L, catches duplicate deals on overlapping uploads, and supports MT5 Mobile screenshots without asking for broker passwords."
+        },
+        {
+          "q": "How many trades per month do free trading journals allow?",
+          "a": "Limits vary widely by platform. Many paid tools cap free accounts at 20 to 30 trades per month, whereas TradesViz allows 3,000 stock executions monthly, and manual-first tools like Stonk Journal, ChartRecap, and AXIVON allow unlimited logging."
+        },
+        {
+          "q": "Is it safe to give a trading journal my MT5 investor password?",
+          "a": "Sharing an investor password gives an external server read access to your live account history and open positions, which some prop firms discourage. Using read-only MT5 HTML, Open XML, or CSV exports (or ephemeral mobile screenshots) keeps all broker credentials off third-party servers."
+        },
+        {
+          "q": "Can I track prop firm challenges and personal accounts in the same free journal?",
+          "a": "Yes, if the journal supports isolated account profiles. AXIVON separates personal, prop challenge, funded, and demo accounts into independent ledgers and groups multi-currency totals strictly by USD, EUR, or GBP so balances never mix."
+        }
+      ]
+    },
+    {
+      "path": "/blog/10-best-free-trading-journal-software-in-2026",
+      "title": "10 Best Free Trading Journal Software in 2026 | AXIVON Blog",
+      "description": "An honest, side-by-side breakdown of the 10 best free trading journal software options in 2026, covering MT5 imports, prop account isolation, free-tier limits, and manual vs automated trade-offs.",
+      "pageType": "BlogPosting",
+      "changefreq": "monthly",
+      "priority": "0.8",
+      "publishedAt": "2026-12-13",
+      "lastmod": "2026-12-13",
+      "articleSection": "Listicle",
+      "keywords": [
+        "10 best free trading journal software",
+        "best free trading journal software 2026",
+        "free trading journal software",
+        "MT5 trading journal software",
+        "prop account trading journal",
+        "free journal software for traders",
+        "AXIVON trading journal software"
+      ]
+    },
+    {
+      "path": "/about",
+      "title": "About AXIVON | MT5 Trade Journal & Analytics Methodology",
+      "description": "Learn how AXIVON isolates prop and personal accounts, normalizes MT5 HTML, XML, CSV, and mobile screenshot imports, and computes currency-safe trading metrics.",
+      "pageType": "AboutPage",
+      "changefreq": "monthly",
+      "priority": "0.8",
+      "lastmod": "2026-12-06",
+      "keywords": [
+        "About AXIVON",
+        "AXIVON methodology",
+        "AXIVON trade journal review",
+        "MT5 trade journal methodology",
+        "multi-currency trading journal",
+        "prop firm journal isolation",
+        "trade journal accounting rules",
+        "Net P&L formula",
+        "realized drawdown formula"
+      ]
+    },
+    {
+      "path": "/contact",
+      "title": "Contact AXIVON Support | Help for MT5 Trade Journals",
+      "description": "Need help with MT5 statement imports, AI screenshot extraction, account isolation, or data exports? Reach AXIVON support at support@axivon.cfd.",
+      "pageType": "ContactPage",
+      "changefreq": "monthly",
+      "priority": "0.6",
+      "lastmod": "2026-12-06",
+      "keywords": [
+        "AXIVON contact",
+        "AXIVON support",
+        "MT5 trade journal support",
+        "trading journal help",
+        "AXIVON support email",
+        "trade journal customer support"
+      ]
+    },
+    {
+      "path": "/privacy-policy",
+      "title": "Privacy Policy | AXIVON Multi-Account Trade Journal",
+      "description": "Read how AXIVON protects your trade history, uploaded MT5 HTML, XML, and CSV statements, ephemeral AI screenshots, and account data with zero broker passwords.",
+      "pageType": "WebPage",
+      "changefreq": "yearly",
+      "priority": "0.4",
+      "lastmod": "2026-12-06",
+      "keywords": [
+        "AXIVON privacy policy",
+        "trade journal privacy",
+        "MT5 statement privacy",
+        "ephemeral AI screenshot privacy",
+        "AXIVON data protection"
+      ]
+    },
+    {
+      "path": "/terms-of-service",
+      "title": "Terms of Service | AXIVON Trade Journal Platform",
+      "description": "Review the Terms of Service for AXIVON covering trade recordkeeping, MetaTrader 5 statement parsing, AI screenshot extraction, and user data ownership.",
+      "pageType": "WebPage",
+      "changefreq": "yearly",
+      "priority": "0.4",
+      "lastmod": "2026-12-06",
+      "keywords": [
+        "AXIVON terms of service",
+        "trade journal terms",
+        "MT5 journal terms of service",
+        "AXIVON platform terms"
+      ]
+    },
+    {
+      "path": "/cookie-policy",
+      "title": "Cookie Policy | AXIVON Storage & Session Privacy",
+      "description": "Learn how AXIVON uses essential browser storage for authentication, workspace preferences, and embedded Chart x Pravex settings without third-party ad trackers.",
+      "pageType": "WebPage",
+      "changefreq": "yearly",
+      "priority": "0.4",
+      "lastmod": "2026-12-06",
+      "keywords": [
+        "AXIVON cookie policy",
+        "trade journal cookies",
+        "MT5 journal cookie policy",
+        "AXIVON browser storage privacy"
+      ]
+    },
+    {
+      "path": "/disclaimer",
+      "title": "Risk Disclaimer | AXIVON Trading Analytics Software",
+      "description": "Important financial and trading risk disclaimer: AXIVON provides historical trade journaling and MT5 statement analytics only, not investment advice.",
+      "pageType": "WebPage",
+      "changefreq": "yearly",
+      "priority": "0.4",
+      "lastmod": "2026-12-06",
+      "keywords": [
+        "AXIVON risk disclaimer",
+        "trading journal disclaimer",
+        "MT5 analytics disclaimer",
+        "AXIVON financial disclaimer",
+        "trade journaling not investment advice"
+      ]
+    }
+  ]
+}

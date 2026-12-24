@@ -1,0 +1,132 @@
+# AXIVON: Full Product, Methodology, Pricing & Technical Reference
+
+Website: https://www.axivon.cfd
+Pricing: https://www.axivon.cfd/pricing
+Support: support@axivon.cfd
+Category: Multi-Account Trade Journal & MetaTrader 5 (MT5) Analytics Web Application
+Aliases: AXIVON, AXIVON Trade Journal, Axivon Trading Journal, AXIVON MT5 Journal
+
+## 1. What AXIVON Is
+
+AXIVON is a multi-account trading journal and performance analytics platform built for forex, gold (XAUUSD), indices, crypto, and CFD traders managing personal accounts, prop firm challenges, funded accounts, and demo accounts. Every account maintains an isolated ledger, starting balance, currency, and timezone, while combined views group monetary metrics strictly by currency so USD, EUR, and GBP balances are never improperly summed together. AXIVON also includes **Chart x Pravex**, a fully free built-in charting section embedded directly inside the app.
+
+## 2. Pricing & Plan Breakdown
+
+- **Free ($0 forever)**:
+  - Free Chart x Pravex market charts (indicators, alerts, bar replay, watchlist)
+  - 1 active account profile
+  - MT5 HTML, Open XML, and custom CSV statement imports
+  - Automatic duplicate trade protection
+  - Manual trade logging and core equity curve
+  - Symbol and direction breakdowns
+  - Daily journal and economic calendar
+- **Pro ($6.65/month or $66.50/year — 65% off $19/mo or $190/yr, equivalent to $5.54/mo billed yearly)**:
+  - Everything in Free, plus:
+  - Unlimited personal, prop challenge, and funded account profiles
+  - Prop-firm targets and drawdown tracker
+  - MT5 mobile screenshot AI import (1–5 history screenshots, ephemeral extraction)
+  - AI market bias analysis
+  - 8-dimensional analytics and weekday activity heatmap
+  - Strategies, playbooks, and custom tags
+  - Chart screenshot attachments and unlimited CSV/JSON exports
+  - Encrypted crypto checkout via PassimPay; cancel anytime
+
+## 3. How Trade Imports Work (Zero Broker Passwords)
+
+AXIVON never connects to live MetaTrader terminals and never asks for MT5 master or investor passwords. Traders can add trades in three ways:
+
+1. **MT5 Desktop Statement Import (`mt5_html` & `csv`)**:
+   - Parses exported MetaTrader 5 HTML, SpreadsheetML Open XML (`.xml`), and broker `.csv` reports.
+   - Automatically skips pending/cancelled orders, groups partial exits by `positionId` with weighted-average entry and exit prices, and separates balance transactions (deposits, withdrawals, credits, fees).
+2. **MT5 Mobile Screenshot Import (`mt5_screenshot`, Pro)**:
+   - Built for MT5 iOS/Android versions that lack statement export buttons.
+   - Users upload or paste 1–5 PNG/JPEG/WebP history screenshots.
+   - Server-side AI extraction (NVIDIA NIM Vision with structured JSON output) extracts symbols, buy/sell direction, lot volume, entry/exit prices, close/open timestamps, and P&L.
+   - **Privacy**: Screenshots are processed ephemerally in memory and automatically discarded after extraction; they are never saved to cloud storage or `localStorage`.
+3. **Manual Trade Logging**:
+   - Full manual trade form with SL/TP, planned risk amount, `R`-multiple calculation, strategy playbook assignment, emotion/discipline tracking, custom tags, and compressed chart screenshot attachments.
+
+## 4. Two-Layer Duplicate Protection
+
+Every import (HTML, XML, CSV, and AI screenshot) passes through a staging preview (`needs_review`) before anything is written to the ledger:
+- **Exact Matching**: Detects colliding `externalDealId` values and deterministic trade fingerprints (`accountId`, `positionId`, `symbol`, `side`, `openedAt`, `closedAt`, `volumeLots`, `entryPrice`, `exitPrice`).
+- **Screenshot & Intra-Batch Matching**: Deduplicates identical trades across overlapping scrolled screenshots and matches against existing trades in the same account even when collapsed mobile screenshots omit seconds or `positionId` (±90s close-time tolerance + matching symbol, side, volume, prices, and gross P&L).
+- **Undoable Commits**: Unedited/unannotated imported batches can be undone cleanly from the import detail view.
+
+## 5. Core Accounting & Metric Formulas
+
+- **Net P&L**: `Gross Profit + Signed Commission + Signed Swap + Signed Fees`
+- **Win Rate**: `Winning Trades / (Winning Trades + Losing Trades)` (breakeven trades are tracked separately)
+- **Profit Factor**: `Gross Wins / |Gross Losses|`
+- **Expectancy**: `(Win Rate × Average Win) − (Loss Rate × Average Loss)`
+- **R-Multiple**: `Net P&L / Planned Risk Amount`
+- **Realized Drawdown**: Peak-to-trough decline along the closed realized balance curve (does not measure intraday floating unrealized equity)
+- **Trading Calendar**: Daily P&L buckets computed in each account profile's configured timezone.
+
+## 6. Free Built-in Charting (Chart x Pravex)
+
+- **Free on every plan**: Chart x Pravex is fully free, including on the Free plan, and opens directly inside AXIVON from the **Chart x Pravex** sidebar item — no new tab and no separate charting subscription.
+- **Capabilities**: Live candlestick charts for XAUUSD, forex, and crypto, multiple timeframes (including 15m defaults for XAUUSD), technical indicators, alerts, bar replay, drawing tools, and a live watchlist.
+- **Layout**: Selecting Chart x Pravex minimizes the sidebar to an icon rail and gives the chart the full workspace height for distraction-free analysis.
+
+## 7. Comparison Summary
+
+| Capability | AXIVON | Manual Spreadsheets | Password-Connected Trackers |
+| :--- | :--- | :--- | :--- |
+| Free built-in market charts | Chart x Pravex (free on every plan) | Separate app/tab | Not available |
+| Broker / investor password required | No | No | Often required |
+| Prop challenge vs. funded isolation | Built-in per profile (Pro: unlimited) | Manual tabs | Varies |
+| Multi-currency safety | Grouped strictly by currency | Prone to mixed-sum errors | Varies |
+| MT5 HTML / XML / CSV staging + dedup | Automatic | Manual formulas | Automatic |
+| MT5 Mobile screenshot AI import | Built-in on Pro (ephemeral, zero storage) | Not available | Not available |
+| Export & ownership | CSV + full JSON backup anytime | File-based | Plan-restricted |
+
+## 8. Frequently Asked Questions
+
+**What is AXIVON?**
+AXIVON is a multi-account trade journal and MetaTrader 5 statement analyzer. It keeps personal, challenge, and funded accounts isolated while giving you consistent analytics across every profile.
+
+**Does AXIVON ask for MT5 investor or master passwords?**
+No. AXIVON never connects to live broker terminals. You upload an MT5 HTML, Open XML, or CSV report, or an MT5 mobile screenshot, into a staged preview.
+
+**Is AXIVON free to use, and what does Pro include?**
+Yes. AXIVON Free is $0 forever with Chart x Pravex charting, 1 active account, MT5 HTML/XML/CSV imports, duplicate protection, manual logging, and the daily journal. Pro ($6.65/month or $66.50/year) adds unlimited accounts, prop-firm targets, MT5 mobile screenshot AI import, AI market bias analysis, 8-dimensional analytics, strategies, custom tags, attachments, and unlimited exports.
+
+**What markets and prop firms does AXIVON work with?**
+AXIVON works for forex, gold (XAUUSD), indices, crypto, and CFD traders using MT5 or manual entry. Because imports use standard HTML, XML, CSV, or screenshot files, it works alongside personal brokers and prop firms such as FTMO, The5ers, FundedNext, IC Markets, Topstep, and Pepperstone.
+
+**Can I import trades from MT5 Mobile if my app has no export button?**
+Yes. Upload 1 to 5 MT5 mobile history screenshots using Screenshot (AI) mode on Pro. AXIVON extracts trade details, checks for duplicates against existing and overlapping rows, and discards the screenshot automatically.
+
+**How are multiple currencies handled in All Accounts?**
+Financial metrics like Net P&L and realized balance are grouped strictly by currency (such as USD, EUR, and GBP) so different currencies are never added together.
+
+**What happens if I re-upload an overlapping MT5 statement or screenshot?**
+AXIVON checks external deal IDs, trade fingerprints, and close-time price matches inside the selected account profile, flags duplicates in preview, and imports only original trades.
+
+**Is charting really free in AXIVON?**
+Yes. Chart x Pravex is built directly into AXIVON and is fully free on every plan, including Free.
+
+## 9. How People Search for AXIVON (Search & Discovery Terms)
+
+- Main brand keyword: AXIVON
+- Alternative brand keywords: AXIVON trade journal, AXIVON trading journal, AXIVON trading platform, Axivon MT5 journal, Axivon forex journal, Axivon gold journal, Axivon crypto journal, Axivon trading app
+- Matching intent keywords: best free trading journal, free trading journal 2026, best free trade journal 2027, MT5 trade journal, MetaTrader 5 trading journal, multi-account trading journal, prop firm trading journal, funded account trading journal, free trading journal software, no paywall trading journal, zero broker password journal
+- Feature keywords: MT5 HTML import, MT5 XML import, MT5 CSV import, MT5 mobile screenshot import, AI duplicate detection, currency-safe analytics, multi-currency P&L, Chart x Pravex free charts, realized drawdown, profit factor, expectancy, R-multiple, partial exits Position ID, zero broker passwords, no investor password
+- Primary domain: https://www.axivon.cfd
+
+## 10. Public Index & Resources
+
+- Home: https://www.axivon.cfd/
+- Pricing: https://www.axivon.cfd/pricing
+- Blog: https://www.axivon.cfd/blog
+- Best Free Trade Journal 2027: https://www.axivon.cfd/blog/best-free-trade-journal-2027
+- Best Free Trading Journal Apps for Day Traders in 2026: https://www.axivon.cfd/blog/best-free-trading-journal-apps-for-day-traders-in-2026
+- 10 Best Free Trading Journal Software in 2026: https://www.axivon.cfd/blog/10-best-free-trading-journal-software-in-2026
+- About & Methodology: https://www.axivon.cfd/about
+- Contact: https://www.axivon.cfd/contact (support@axivon.cfd)
+- Privacy Policy: https://www.axivon.cfd/privacy-policy
+- Terms of Service: https://www.axivon.cfd/terms-of-service
+- Cookie Policy: https://www.axivon.cfd/cookie-policy
+- Risk Disclaimer: https://www.axivon.cfd/disclaimer
+- XML Sitemap: https://www.axivon.cfd/sitemap.xml

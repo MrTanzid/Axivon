@@ -1,0 +1,235 @@
+User-agent: *
+Allow: /
+Allow: /pricing
+Allow: /blog/
+Allow: /about
+Allow: /contact
+Allow: /privacy-policy
+Allow: /terms-of-service
+Allow: /cookie-policy
+Allow: /disclaimer
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /sitemap.xml
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: Googlebot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: Googlebot-Image
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: DuckDuckBot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: Applebot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: YandexBot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: Amazonbot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: Meta-ExternalAgent
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: GPTBot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: Claude-Web
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: DuckAssistBot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: MistralAI-User
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: Cohere-ai
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+User-agent: YouBot
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /billing/
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /reset-password
+
+Sitemap: https://www.axivon.cfd/sitemap.xml

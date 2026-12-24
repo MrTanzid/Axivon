@@ -1,0 +1,44 @@
+# AXIVON
+
+> AXIVON is a free multi-account trade journal and MetaTrader 5 (MT5) analytics platform for forex, gold (XAUUSD), indices, crypto, and CFD traders. Keep personal, prop challenge, and funded accounts isolated with currency-safe analytics, duplicate-guarded HTML/XML/CSV imports, ephemeral AI mobile screenshot extraction, and free built-in Chart x Pravex market charts.
+
+## Public Pages
+
+- [Home](https://www.axivon.cfd/): Overview of AXIVON multi-account trade journaling, manual trade entry, staged MT5 HTML/Open XML/CSV imports, AI MT5 mobile screenshot extraction, and free built-in Chart x Pravex market charts.
+- [Pricing](https://www.axivon.cfd/pricing): Free plan ($0 forever, Chart x Pravex charts, 1 active account, MT5 HTML/XML/CSV imports) and Pro plan ($6.65/month or $66.50/year — 65% off $19/$190 — unlimited accounts, prop targets, MT5 mobile screenshot AI import, AI market bias, and 8-dimensional analytics).
+- [Blog](https://www.axivon.cfd/blog): Practical guides on MT5 statement accounting, free trading journal comparisons, and multi-currency prop account isolation.
+- [Best Free Trade Journal 2027](https://www.axivon.cfd/blog/best-free-trade-journal-2027): Honest comparison of free trade journal tools in 2027 covering real limits, MT5 imports, fee math, prop-account separation, and trade-offs.
+- [Best Free Trading Journal Apps for Day Traders in 2026](https://www.axivon.cfd/blog/best-free-trading-journal-apps-for-day-traders-in-2026): Side-by-side comparison of free trading journal apps for day traders, MT5 statement workflows, prop account isolation, and free-tier limits.
+- [10 Best Free Trading Journal Software in 2026](https://www.axivon.cfd/blog/10-best-free-trading-journal-software-in-2026): Side-by-side comparison of free trading journals for MT5, prop challenges, stocks, futures, and manual reviews.
+- [About AXIVON](https://www.axivon.cfd/about): Metric formulas, multi-currency grouping rules, duplicate protection, and why AXIVON never requests MT5 broker passwords.
+- [Contact](https://www.axivon.cfd/contact): Support channels and troubleshooting guidance for AXIVON users.
+
+## Legal & Trust
+
+- [Privacy Policy](https://www.axivon.cfd/privacy-policy): Account isolation, uploaded MT5 file handling, ephemeral AI screenshot deletion, data export, and account deletion.
+- [Terms of Service](https://www.axivon.cfd/terms-of-service): Acceptable use, data ownership, Free and Pro billing terms, and platform rules.
+- [Cookie Policy](https://www.axivon.cfd/cookie-policy): Essential browser storage, aggregate analytics, and absence of third-party advertising cookies.
+- [Risk Disclaimer](https://www.axivon.cfd/disclaimer): Clarifies that AXIVON provides historical trade recordkeeping only and not investment advice.
+
+## Machine-Readable Context
+
+- [Full Product & Methodology Reference](https://www.axivon.cfd/llms-full.txt): Detailed specifications for trade metrics, import adapters, deduplication rules, pricing, FAQ answers, and account isolation.
+- [XML Sitemap](https://www.axivon.cfd/sitemap.xml): Canonical list of indexable public URLs.
+
+## Key Facts
+
+- Product name / aliases: AXIVON, AXIVON Trade Journal, Axivon Trading Journal, AXIVON MT5 Journal
+- Product type: Web-based multi-account trade journal and MetaTrader 5 (MT5) analytics platform
+- Markets supported: Forex, gold (XAUUSD), indices, crypto, and CFDs; compatible with personal, demo, prop firm challenge, and funded accounts (including statements exported from brokers and firms like FTMO, The5ers, FundedNext, IC Markets, Topstep, and Pepperstone)
+- Free plan ($0/forever): Free Chart x Pravex candlestick charts, 1 active account profile, MT5 HTML/XML/CSV imports, duplicate trade protection, manual logging, core equity curve, symbol & direction breakdowns, daily journal, and economic calendar
+- Pro plan ($6.65/month or $66.50/year, discounted from $19/$190): Unlimited personal/prop/funded accounts, prop-firm targets & drawdown tracker, MT5 mobile screenshot AI import (NVIDIA NIM Vision), AI market bias analysis, 8-dimensional analytics & heatmap, strategies/playbooks/custom tags, chart attachments, and unlimited exports
+- Built-in charting: Chart x Pravex is embedded inside the app and is free on every plan, including Free, with live candlesticks, timeframes, indicators, alerts, bar replay, and watchlist
+- Screenshot privacy: Uploaded MT5 mobile history screenshots are used strictly for extraction, discarded automatically after parsing, and never saved to storage
+- Broker connectivity: None; no live terminal connection and no investor or master passwords requested
+- Multi-currency handling: All Accounts summaries group Net P&L and realized balance strictly by currency (USD, EUR, GBP, etc.)
+- Analytics formulas: Net P&L, win rate (excluding breakeven), profit factor, expectancy, R-multiple, 7-axis performance radar, and realized balance drawdown
+
+## Contact
+
+- Website: https://www.axivon.cfd
+- Support Email: support@axivon.cfd
