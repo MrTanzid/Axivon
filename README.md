@@ -11,9 +11,9 @@ Production web app at **https://www.axivon.cfd** for forex, gold (XAUUSD), indic
 - Currency-safe All Accounts analytics grouped strictly by currency (`USD`, `EUR`, `GBP`, etc.)
 - Balance curves, prop-firm targets, and performance metrics per account
 
-### Free Built-in Market Charts (Chart x Pravex)
-- Embedded directly inside the app and free on every plan, including Free
-- Live candlestick charts, timeframes, technical indicators, alerts, bar replay, and watchlist
+### Free Built-in Market Charts (Lightweight Charts)
+- Native candlestick charts powered by TradingView Lightweight Charts (Apache-2.0) and the Hyperliquid public API/WebSocket
+- Free on every plan, including Free, with XAUUSD, XAGUSD, major FX, indices, oil, crypto, EMA/SMA/Bollinger Bands, volume, and a live watchlist
 
 ### Trade Logging & MT5 Imports
 | Method | Format | Details |
@@ -35,7 +35,7 @@ Production web app at **https://www.axivon.cfd** for forex, gold (XAUUSD), indic
 |-------|------------|
 | Frontend | React 19, TypeScript 5.8, Vite 7, Tailwind CSS v4 |
 | Routing | React Router 7 |
-| Charts | Recharts + Chart x Pravex reverse proxy |
+| Charts | Recharts + TradingView Lightweight Charts (Apache-2.0) |
 | Parsing | Cheerio, Zod, date-fns |
 | Backend | Supabase (PostgreSQL with RLS, Storage, Auth) & Vercel Serverless APIs |
 | AI | NVIDIA NIM Vision / Reasoning API |

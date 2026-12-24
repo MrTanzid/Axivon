@@ -8,12 +8,12 @@ Aliases: AXIVON, AXIVON Trade Journal, Axivon Trading Journal, AXIVON MT5 Journa
 
 ## 1. What AXIVON Is
 
-AXIVON is a multi-account trading journal and performance analytics platform built for forex, gold (XAUUSD), indices, crypto, and CFD traders managing personal accounts, prop firm challenges, funded accounts, and demo accounts. Every account maintains an isolated ledger, starting balance, currency, and timezone, while combined views group monetary metrics strictly by currency so USD, EUR, and GBP balances are never improperly summed together. AXIVON also includes **Chart x Pravex**, a fully free built-in charting section embedded directly inside the app.
+AXIVON is a multi-account trading journal and performance analytics platform built for forex, gold (XAUUSD), indices, crypto, and CFD traders managing personal accounts, prop firm challenges, funded accounts, and demo accounts. Every account maintains an isolated ledger, starting balance, currency, and timezone, while combined views group monetary metrics strictly by currency so USD, EUR, and GBP balances are never improperly summed together. AXIVON also includes native **Live Charts** powered by TradingView Lightweight Charts (Apache-2.0) and public market data, free on every plan.
 
 ## 2. Pricing & Plan Breakdown
 
 - **Free ($0 forever)**:
-  - Free Chart x Pravex market charts (indicators, alerts, bar replay, watchlist)
+  - Free live market charts (EMA, SMA, Bollinger Bands, volume, watchlist)
   - 1 active account profile
   - MT5 HTML, Open XML, and custom CSV statement imports
   - Automatic duplicate trade protection
@@ -63,17 +63,17 @@ Every import (HTML, XML, CSV, and AI screenshot) passes through a staging previe
 - **Realized Drawdown**: Peak-to-trough decline along the closed realized balance curve (does not measure intraday floating unrealized equity)
 - **Trading Calendar**: Daily P&L buckets computed in each account profile's configured timezone.
 
-## 6. Free Built-in Charting (Chart x Pravex)
+## 6. Free Built-in Charting (Live Charts)
 
-- **Free on every plan**: Chart x Pravex is fully free, including on the Free plan, and opens directly inside AXIVON from the **Chart x Pravex** sidebar item — no new tab and no separate charting subscription.
-- **Capabilities**: Live candlestick charts for XAUUSD, forex, and crypto, multiple timeframes (including 15m defaults for XAUUSD), technical indicators, alerts, bar replay, drawing tools, and a live watchlist.
-- **Layout**: Selecting Chart x Pravex minimizes the sidebar to an icon rail and gives the chart the full workspace height for distraction-free analysis.
+- **Free on every plan**: Live Charts are built natively into AXIVON using TradingView Lightweight Charts (Apache-2.0) and the Hyperliquid public API/WebSocket, free on every plan including Free.
+- **Capabilities**: Real-time candlestick charts for XAUUSD, XAGUSD, major forex pairs, oil, US indices, and crypto across 1m, 5m, 15m, 1h, 4h, and 1D timeframes, with EMA 20/50, SMA 200, Bollinger Bands, volume histogram, and a searchable watchlist.
+- **Layout**: Selecting Live Charts minimizes the sidebar to an icon rail and gives the chart the full workspace height for distraction-free analysis.
 
 ## 7. Comparison Summary
 
 | Capability | AXIVON | Manual Spreadsheets | Password-Connected Trackers |
 | :--- | :--- | :--- | :--- |
-| Free built-in market charts | Chart x Pravex (free on every plan) | Separate app/tab | Not available |
+| Free built-in market charts | Native Live Charts (free on every plan) | Separate app/tab | Not available |
 | Broker / investor password required | No | No | Often required |
 | Prop challenge vs. funded isolation | Built-in per profile (Pro: unlimited) | Manual tabs | Varies |
 | Multi-currency safety | Grouped strictly by currency | Prone to mixed-sum errors | Varies |
@@ -90,7 +90,7 @@ AXIVON is a multi-account trade journal and MetaTrader 5 statement analyzer. It 
 No. AXIVON never connects to live broker terminals. You upload an MT5 HTML, Open XML, or CSV report, or an MT5 mobile screenshot, into a staged preview.
 
 **Is AXIVON free to use, and what does Pro include?**
-Yes. AXIVON Free is $0 forever with Chart x Pravex charting, 1 active account, MT5 HTML/XML/CSV imports, duplicate protection, manual logging, and the daily journal. Pro ($6.65/month or $66.50/year) adds unlimited accounts, prop-firm targets, MT5 mobile screenshot AI import, AI market bias analysis, 8-dimensional analytics, strategies, custom tags, attachments, and unlimited exports.
+Yes. AXIVON Free is $0 forever with live market charts, 1 active account, MT5 HTML/XML/CSV imports, duplicate protection, manual logging, and the daily journal. Pro ($6.65/month or $66.50/year) adds unlimited accounts, prop-firm targets, MT5 mobile screenshot AI import, AI market bias analysis, 8-dimensional analytics, strategies, custom tags, attachments, and unlimited exports.
 
 **What markets and prop firms does AXIVON work with?**
 AXIVON works for forex, gold (XAUUSD), indices, crypto, and CFD traders using MT5 or manual entry. Because imports use standard HTML, XML, CSV, or screenshot files, it works alongside personal brokers and prop firms such as FTMO, The5ers, FundedNext, IC Markets, Topstep, and Pepperstone.
@@ -105,14 +105,14 @@ Financial metrics like Net P&L and realized balance are grouped strictly by curr
 AXIVON checks external deal IDs, trade fingerprints, and close-time price matches inside the selected account profile, flags duplicates in preview, and imports only original trades.
 
 **Is charting really free in AXIVON?**
-Yes. Chart x Pravex is built directly into AXIVON and is fully free on every plan, including Free.
+Yes. Native live market charts powered by TradingView Lightweight Charts (Apache-2.0) are built directly into AXIVON and are free on every plan, including Free.
 
 ## 9. How People Search for AXIVON (Search & Discovery Terms)
 
 - Main brand keyword: AXIVON
 - Alternative brand keywords: AXIVON trade journal, AXIVON trading journal, AXIVON trading platform, Axivon MT5 journal, Axivon forex journal, Axivon gold journal, Axivon crypto journal, Axivon trading app
 - Matching intent keywords: best free trading journal, free trading journal 2026, best free trade journal 2027, MT5 trade journal, MetaTrader 5 trading journal, multi-account trading journal, prop firm trading journal, funded account trading journal, free trading journal software, no paywall trading journal, zero broker password journal
-- Feature keywords: MT5 HTML import, MT5 XML import, MT5 CSV import, MT5 mobile screenshot import, AI duplicate detection, currency-safe analytics, multi-currency P&L, Chart x Pravex free charts, realized drawdown, profit factor, expectancy, R-multiple, partial exits Position ID, zero broker passwords, no investor password
+- Feature keywords: MT5 HTML import, MT5 XML import, MT5 CSV import, MT5 mobile screenshot import, AI duplicate detection, currency-safe analytics, multi-currency P&L, live market charts, realized drawdown, profit factor, expectancy, R-multiple, partial exits Position ID, zero broker passwords, no investor password
 - Primary domain: https://www.axivon.cfd
 
 ## 10. Public Index & Resources

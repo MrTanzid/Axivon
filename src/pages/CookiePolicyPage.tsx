@@ -26,15 +26,15 @@ const STORAGE_ITEMS = [
     purpose: 'Caches your accounts, trades, executions, strategies, tags, and journal entries in your browser for fast loading and offline resilience.',
   },
   {
-    name: 'Chart x Pravex preferences',
+    name: 'Live chart preferences',
     category: 'Functional',
-    purpose: 'Embedded charting may store your symbol, timeframe, drawings, indicator layout, and chart display preferences in browser storage so the chart reopens as you left it.',
+    purpose: 'Stores your selected chart symbol, timeframe, indicator toggles, and watchlist panel state locally in your browser so the chart reopens as you left it.',
   },
 ];
 
 const TOC: TocItem[] = [
   { id: 'essential-storage', label: 'Essential browser storage & chart preferences' },
-  { id: 'analytics', label: 'Aggregate analytics & same-origin chart proxy' },
+  { id: 'analytics', label: 'Aggregate analytics & public market data' },
   { id: 'no-ad-cookies', label: 'No third-party advertising cookies' },
   { id: 'clearing-storage', label: 'Clearing storage safely' },
 ];
@@ -44,12 +44,12 @@ export function CookiePolicyPage() {
     <PublicLayout>
       <SeoHead
         title="Cookie Policy | AXIVON Storage & Session Privacy"
-        description="Learn how AXIVON uses essential browser storage for authentication, workspace preferences, and embedded Chart x Pravex settings without third-party ad trackers."
+        description="Learn how AXIVON uses essential browser storage for authentication, workspace preferences, and live chart settings without third-party ad trackers."
         path="/cookie-policy"
       />
       <PublicPageShell
         title="Cookie policy"
-        summary="Transparency on how AXIVON uses essential browser storage for workspace sessions, display settings, and embedded Chart x Pravex preferences, with zero third-party ad tracking."
+        summary="Transparency on how AXIVON uses essential browser storage for workspace sessions, display settings, and live chart preferences, with zero third-party ad tracking."
         meta={[
           { label: 'Effective date', value: 'December 24, 2026' },
           { label: 'Ad tracking', value: 'None' },
@@ -71,7 +71,7 @@ export function CookiePolicyPage() {
               <p className="text-[15px] leading-[1.78] sm:text-base" style={{ color: 'var(--text-secondary)' }}>
                 AXIVON uses browser storage (<code className="text-sm">localStorage</code>, session keys, and Supabase
                 Auth session tokens) strictly to operate your trading journal workspace, remember display settings, and
-                isolate records per user. Embedded Chart x Pravex charts may also keep your chart layout in browser
+                isolate records per user. Live charts also save your chart layout preferences in local browser
                 storage. We do not use advertising or cross-site tracking cookies.
               </p>
             </div>
@@ -119,14 +119,14 @@ export function CookiePolicyPage() {
               <span className="mr-2.5 text-sm font-normal tabular-nums" style={{ color: 'var(--text-muted)' }}>
                 2.
               </span>
-              Aggregate analytics &amp; same-origin chart proxy
+              Aggregate analytics &amp; public market data
             </h2>
             <p className="text-[15px] leading-[1.78] sm:text-base" style={{ color: 'var(--text-secondary)' }}>
               AXIVON loads Google Tag Manager to measure aggregate page usage and improve the product, and Google Fonts
               to render typography. These services may receive standard technical request data such as your IP address
-              and user agent. When you open Chart x Pravex, chart pages, assets, market-data requests, and chart
-              telemetry pass through a same-origin reverse proxy to pravex.app; your AXIVON trade ledger is never sent
-              to the charting provider.
+              and user agent. When you open Live Charts, your browser connects directly to the Hyperliquid public
+              market-data API and WebSocket for candlestick data; your AXIVON trade ledger is never sent to any
+              market-data provider.
             </p>
           </section>
 
@@ -157,7 +157,7 @@ export function CookiePolicyPage() {
             </h2>
             <p className="text-[15px] leading-[1.78] sm:text-base" style={{ color: 'var(--text-secondary)' }}>
               You can clear site storage in your browser settings at any time. Clearing storage signs you out and resets
-              cached local records and Chart x Pravex layout preferences, so always download a JSON backup from Settings
+              cached local records and live chart preferences, so always download a JSON backup from Settings
               first if you wish to keep your history. See our{' '}
               <Link
                 to="/privacy-policy"

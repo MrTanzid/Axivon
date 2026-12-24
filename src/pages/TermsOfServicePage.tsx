@@ -8,12 +8,12 @@ const TERMS = [
   {
     id: 'scope-of-service',
     title: 'Scope of service',
-    body: 'AXIVON provides tools for personal trading recordkeeping, MetaTrader 5 statement file parsing, multi-account performance analytics, and free embedded Chart x Pravex market charting. AXIVON does not execute orders, connect to live brokerage terminals, manage client funds, or offer financial, investment, tax, or legal advice. Market charts, quotes, indicators, alerts, and replay tools are provided for informational self-review only and are not an execution or order-routing service.',
+    body: 'AXIVON provides tools for personal trading recordkeeping, MetaTrader 5 statement file parsing, multi-account performance analytics, and free built-in live market charting. AXIVON does not execute orders, connect to live brokerage terminals, manage client funds, or offer financial, investment, tax, or legal advice. Market charts, quotes, and indicators are provided for informational self-review only and are not an execution or order-routing service.',
   },
   {
     id: 'accounts-billing',
     title: 'Accounts, free plan & Pro billing',
-    body: 'You are responsible for maintaining the confidentiality of your login credentials and for activity under your account. The core journal and Chart x Pravex charting are available on the Free plan. Paid Pro upgrades are billed in the interval shown at checkout through PassimPay; Pro access is activated after payment confirmation and remains active for the purchased period or until cancelled. Contact support for billing or activation questions.',
+    body: 'You are responsible for maintaining the confidentiality of your login credentials and for activity under your account. The core journal and live market charting are available on the Free plan. Paid Pro upgrades are billed in the interval shown at checkout through PassimPay; Pro access is activated after payment confirmation and remains active for the purchased period or until cancelled. Contact support for billing or activation questions.',
   },
   {
     id: 'accuracy-verification',
@@ -23,7 +23,7 @@ const TERMS = [
   {
     id: 'acceptable-use',
     title: 'Acceptable use & authorized files',
-    body: 'You agree to upload only trading statements, CSV files, and chart screenshots that you are authorized to access, and not to attempt unauthorized access, automated scraping, rate-limit circumvention, reverse engineering of the chart proxy, resale of chart access, or disruption of the axivon.cfd service or its embedded third-party charting.',
+    body: 'You agree to upload only trading statements, CSV files, and chart screenshots that you are authorized to access, and not to attempt unauthorized access, automated scraping, rate-limit circumvention, or disruption of the axivon.cfd service or its connected public data feeds.',
   },
   {
     id: 'data-ownership',
@@ -33,7 +33,7 @@ const TERMS = [
   {
     id: 'service-availability',
     title: 'Availability & third-party services',
-    body: 'AXIVON is provided on an "as is" and "as available" basis. Features, metric refinements, parser enhancements, and free charting offerings may change, be suspended, or be discontinued over time, including when third-party providers such as Pravex, market-data feeds, Supabase, PassimPay, or NVIDIA change their services. We aim to preserve backward compatibility for existing exported backups but do not guarantee uninterrupted availability of any third-party component.',
+    body: 'AXIVON is provided on an "as is" and "as available" basis. Features, metric refinements, parser enhancements, and free charting offerings may change, be suspended, or be discontinued over time, including when third-party providers such as market-data feeds, Supabase, PassimPay, or NVIDIA change their services. We aim to preserve backward compatibility for existing exported backups but do not guarantee uninterrupted availability of any third-party component.',
   },
 ];
 
@@ -52,7 +52,7 @@ export function TermsOfServicePage() {
       />
       <PublicPageShell
         title="Terms of service"
-        summary="The terms governing use of AXIVON trade recordkeeping software, statement file parsers, multi-account analytics, and free embedded Chart x Pravex charting at axivon.cfd."
+        summary="The terms governing use of AXIVON trade recordkeeping software, statement file parsers, multi-account analytics, and free built-in live market charting at axivon.cfd."
         meta={[
           { label: 'Effective date', value: 'December 24, 2026' },
           { label: 'Support', value: 'support@axivon.cfd' },

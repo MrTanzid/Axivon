@@ -21,14 +21,14 @@ const SECTIONS = [
     body: 'Workspace data is cached in your browser storage scoped to your authenticated user identifier and, where cloud persistence is configured, synced to our Supabase database and private storage buckets. Supabase enforces Row Level Security per user, and attachments are stored in private buckets accessible only to their owner. We do not connect to live broker terminals or share your ledger with brokers or prop firms.',
   },
   {
-    id: 'chart-pravex',
-    title: 'Embedded charting (Chart x Pravex)',
-    body: 'The built-in Chart x Pravex section embeds third-party charting software operated by Pravex. To load and run the chart, AXIVON routes chart pages, assets, market-data requests, and chart telemetry through a same-origin reverse proxy to pravex.app. As with any web request, Pravex and market-data providers (such as exchange/public market feeds) receive technical information including your IP address, browser type, requested symbol, and timeframe. Chart preferences may be stored in your browser, and your AXIVON trade ledger is not sent to the charting provider.',
+    id: 'live-charts',
+    title: 'Live market charting & public data feeds',
+    body: 'The built-in Live Charts section renders candlestick charts locally in your browser using TradingView Lightweight Charts (Apache-2.0) and connects directly to the Hyperliquid public market-data API and WebSocket for historical and live candles. As with any web request, the market-data provider receives standard technical information such as your IP address, requested symbol, and timeframe. Chart preferences are stored locally in your browser, and your AXIVON trade ledger is never sent to any market-data provider.',
   },
   {
     id: 'service-providers',
     title: 'Service providers & payments',
-    body: 'We use trusted processors to operate AXIVON: Supabase for authentication, database, and file storage; PassimPay for crypto payment checkout (we store order, email, and plan status, not your wallet keys or payment credentials); NVIDIA NIM for AI screenshot extraction and market analysis; Pravex for embedded charting; and Google Fonts / Google Tag Manager for site presentation and aggregate usage measurement. These providers process data on our behalf or under their own privacy policies.',
+    body: 'We use trusted processors to operate AXIVON: Supabase for authentication, database, and file storage; PassimPay for crypto payment checkout (we store order, email, and plan status, not your wallet keys or payment credentials); NVIDIA NIM for AI screenshot extraction and market analysis; Hyperliquid public market data for live charting; and Google Fonts / Google Tag Manager for site presentation and aggregate usage measurement. These providers process data on our behalf or under their own privacy policies.',
   },
   {
     id: 'no-data-sale',
@@ -52,7 +52,7 @@ export function PrivacyPolicyPage() {
     <PublicLayout>
       <SeoHead
         title="Privacy Policy | AXIVON Multi-Account Trade Journal"
-        description="Read how AXIVON protects your trade history, uploaded MT5 statements, ephemeral AI screenshots, cloud sync data, and embedded Chart x Pravex charting with zero broker passwords."
+        description="Read how AXIVON protects your trade history, uploaded MT5 statements, ephemeral AI screenshots, cloud sync data, and live chart preferences with zero broker passwords."
         path="/privacy-policy"
       />
       <PublicPageShell

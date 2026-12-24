@@ -10,7 +10,7 @@ const FAIL_POINTS = [
 ];
 
 const WIN_POINTS = [
-  'Free built-in Chart x Pravex charts with indicators & alerts',
+  'Free built-in live candlestick charts with indicators & watchlist',
   'One-click MT5 HTML, XML, CSV & screenshot import',
   'Duplicate guard catches overlapping statements',
   'Personal, prop, and funded profiles stay isolated',

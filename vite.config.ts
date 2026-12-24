@@ -96,68 +96,6 @@ function localAiMarketAnalysisPlugin(): Plugin {
   };
 }
 
-function pravexChartProxy() {
-  return {
-    target: 'https://pravex.app',
-    changeOrigin: true,
-    configure(proxy: { on: (event: string, handler: (proxyRes: { headers: Record<string, unknown> }) => void) => void }) {
-      proxy.on('proxyRes', (proxyRes) => {
-        const csp = proxyRes.headers['content-security-policy'];
-        if (typeof csp === 'string') {
-          // The proxied chart is same-origin with AXIVON, but a few of its modules
-          // still call https://pravex.app directly (CORS is open on those endpoints).
-          proxyRes.headers['content-security-policy'] = csp.replace(
-            "connect-src 'self'",
-            "connect-src 'self' https://pravex.app"
-          );
-        }
-      });
-    },
-  };
-}
-
-function localPravexChartDevPlugin(): Plugin {
-  return {
-    name: 'local-pravex-chart-dev',
-    configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
-        const rawUrl = req.url || '';
-        if (req.method !== 'GET' || !/^\/chart\/assets\/worker-[^/]+\.js(?:\?|$)/.test(rawUrl)) {
-          next();
-          return;
-        }
-        try {
-          const upstream = await fetch(`https://pravex.app${rawUrl}`, {
-            signal: AbortSignal.timeout(10_000),
-          });
-          if (!upstream.ok) {
-            next();
-            return;
-          }
-          const source = await upstream.text();
-          // On localhost Pravex's bundled worker tries to reach Pravex's private
-          // local feed server (ws://127.0.0.1:8790/ws). Disable that branch in dev
-          // so the chart uses its normal hosted HTTP endpoints like production.
-          const patched = source.replace(
-            /return [A-Za-z_$][\w$]*==="localhost"\|\|[A-Za-z_$][\w$]*==="127\.0\.0\.1"\?"ws:\/\/127\.0\.0\.1:8790\/ws":null/g,
-            'return null'
-          );
-          if (patched === source) {
-            next();
-            return;
-          }
-          res.statusCode = 200;
-          res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-          res.setHeader('Cache-Control', 'no-cache');
-          res.end(patched);
-        } catch {
-          next();
-        }
-      });
-    },
-  };
-}
-
 function localBillingApiPlugin(): Plugin {
   const routes: Array<[string, (req: NodeLikeRequest, res: NodeLikeResponse) => Promise<unknown>]> = [
     ['/api/passimpay-checkout', passimpayCheckoutHandler],
@@ -204,35 +142,14 @@ export default defineConfig({
     tailwindcss(),
     localScreenshotApiPlugin(),
     localAiMarketAnalysisPlugin(),
-    localPravexChartDevPlugin(),
     localBillingApiPlugin(),
   ],
-  server: {
-    proxy: {
-      '/chart': {
-        ...pravexChartProxy(),
-        ws: true,
-      },
-      '/api/ref': {
-        target: 'https://pravex.app',
-        changeOrigin: true,
-      },
-      '/api/app': {
-        target: 'https://pravex.app',
-        changeOrigin: true,
-      },
-      '/cdn-cgi': {
-        target: 'https://pravex.app',
-        changeOrigin: true,
-      },
-    },
-  },
   build: {
     rollupOptions: {
       output: {
         manualChunks: {
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-          charts: ['recharts'],
+          charts: ['recharts', 'lightweight-charts'],
           supabase: ['@supabase/supabase-js'],
           parsers: ['cheerio', 'date-fns', 'date-fns-tz', 'zod'],
         },

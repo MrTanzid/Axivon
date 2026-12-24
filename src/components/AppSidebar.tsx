@@ -57,7 +57,7 @@ const NAV_GROUPS: readonly NavGroupConfig[] = [
   {
     heading: 'Market',
     items: [
-      { to: '/app/charts', label: 'Chart x Pravex', icon: ChartsIcon },
+      { to: '/app/charts', label: 'Live Charts', icon: ChartsIcon },
       { to: '/app/economic-calendar', label: 'Economic Calendar', icon: CalendarIcon },
     ],
   },

@@ -8,7 +8,7 @@ const DISCLOSURES = [
   {
     id: 'recordkeeping-only',
     title: 'Recordkeeping, analytics & charting utility only',
-    body: 'AXIVON is a trade journaling, MetaTrader 5 statement parsing, performance recordkeeping, and free embedded charting application. Nothing displayed in AXIVON — including embedded Chart x Pravex charts, indicators, alerts, news, economic calendar, replay tools, or AI-generated analysis — constitutes financial, investment, tax, or trading advice, nor a solicitation to buy or sell any currency pair, commodity, index, or derivative.',
+    body: 'AXIVON is a trade journaling, MetaTrader 5 statement parsing, performance recordkeeping, and free live charting application. Nothing displayed in AXIVON — including live market charts, indicators, economic calendar, or AI-generated analysis — constitutes financial, investment, tax, or trading advice, nor a solicitation to buy or sell any currency pair, commodity, index, or derivative.',
   },
   {
     id: 'leveraged-risk',
@@ -18,7 +18,7 @@ const DISCLOSURES = [
   {
     id: 'third-party-market-data',
     title: 'Third-party market data & charting accuracy',
-    body: 'Market charts, price quotes, technical indicators, news feeds, and economic calendar events in the Chart x Pravex section are supplied by third-party sources and may be delayed, incomplete, simulated, or inaccurate. AXIVON does not guarantee the timeliness or accuracy of any market data and is not responsible for trading decisions made using chart information. Always verify prices and orders in your broker terminal before executing trades.',
+    body: 'Market charts, price quotes, technical indicators, and economic calendar events in the Live Charts section are supplied by public third-party sources (such as the Hyperliquid public API and TradingView economic calendar) and may be delayed, incomplete, or inaccurate. AXIVON does not guarantee the timeliness or accuracy of any market data and is not responsible for trading decisions made using chart information. Always verify prices and orders in your broker terminal before executing trades.',
   },
   {
     id: 'ai-analysis',

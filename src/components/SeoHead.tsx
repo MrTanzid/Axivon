@@ -55,11 +55,11 @@ export const AXIVON_FAQS: Array<{ q: string; a: string }> = [
   },
   {
     q: 'Is charting really free in AXIVON?',
-    a: 'Yes. Chart x Pravex is built directly into AXIVON and is fully free on every plan, including Free. Open Chart x Pravex from the sidebar to use live candlestick charts, timeframes, indicators, alerts, bar replay, and a watchlist without leaving the app or opening a new tab.',
+    a: 'Yes. Live market charts powered by TradingView Lightweight Charts (Apache-2.0) are built directly into AXIVON and are free on every plan, including Free. Open Live Charts from the sidebar for real-time candlesticks, multiple timeframes, EMA/SMA/Bollinger Bands indicators, volume, and a watchlist without leaving the app.',
   },
   {
     q: 'Is AXIVON free to use, and what does Pro include?',
-    a: 'Yes. AXIVON Free is $0 forever and includes Chart x Pravex charting, 1 active account profile, MT5 HTML/XML/CSV imports, duplicate protection, manual logging, and the daily journal. Pro ($6.65/month or $66.50/year) unlocks unlimited accounts, prop-firm targets, MT5 mobile screenshot AI import, AI market bias analysis, 8-dimensional analytics, strategies, custom tags, attachments, and unlimited exports.',
+    a: 'Yes. AXIVON Free is $0 forever and includes live market charts, 1 active account profile, MT5 HTML/XML/CSV imports, duplicate protection, manual logging, and the daily journal. Pro ($6.65/month or $66.50/year) unlocks unlimited accounts, prop-firm targets, MT5 mobile screenshot AI import, AI market bias analysis, 8-dimensional analytics, strategies, custom tags, attachments, and unlimited exports.',
   },
   {
     q: 'What markets and prop firms does AXIVON work with?',
@@ -76,7 +76,7 @@ export const AXIVON_OFFERS = [
     url: `${SITE_URL}/pricing`,
     availability: 'https://schema.org/InStock',
     description:
-      'Free forever: Chart x Pravex market charts, 1 active account profile, MT5 HTML/XML/CSV imports, duplicate trade protection, manual logging, and daily journal.',
+      'Free forever: Live market charts, 1 active account profile, MT5 HTML/XML/CSV imports, duplicate trade protection, manual logging, and daily journal.',
   },
   {
     '@type': 'Offer',
@@ -171,7 +171,7 @@ export function buildRouteJsonLd(options: {
     alternateName: ['Axivon', 'AXIVON Trade Journal'],
     url: `${SITE_URL}/`,
     description:
-      'Free multi-account trade journal, MetaTrader 5 analytics platform, and built-in Chart x Pravex market charts.',
+      'Free multi-account trade journal, MetaTrader 5 analytics platform, and built-in live market charts.',
     inLanguage: 'en',
     publisher: { '@id': `${SITE_URL}/#organization` },
   };
@@ -256,7 +256,7 @@ export function buildRouteJsonLd(options: {
           worstRating: '1',
         },
         featureList: [
-          'Free built-in Chart x Pravex candlestick charts with indicators, alerts, bar replay, and watchlist',
+          'Free built-in live candlestick charts with EMA, SMA, Bollinger Bands, volume, and watchlist',
           'Isolated personal, prop challenge, and funded trading account ledgers',
           'Currency-safe All Accounts analytics grouped strictly by currency',
           'MetaTrader 5 HTML, Open XML, and custom CSV statement parsing with partial-exit Position ID grouping',
@@ -281,7 +281,7 @@ export function buildRouteJsonLd(options: {
           'funded account trading journal',
           'MT5 HTML XML CSV import',
           'MT5 mobile screenshot import',
-          'Chart x Pravex',
+          'live market charts',
           'zero broker passwords',
         ],
         audience: {
@@ -292,7 +292,7 @@ export function buildRouteJsonLd(options: {
         offers: AXIVON_OFFERS,
         publisher: { '@id': `${SITE_URL}/#organization` },
         description:
-          'Multi-account trade journal and MetaTrader 5 HTML, Open XML, CSV, and mobile screenshot analyzer for personal, challenge, and funded traders, with free built-in Chart x Pravex market charts.',
+          'Multi-account trade journal and MetaTrader 5 HTML, Open XML, CSV, and mobile screenshot analyzer for personal, challenge, and funded traders, with free built-in live market charts.',
       },
       {
         '@type': 'FAQPage',

@@ -25,11 +25,11 @@ const FAQS = [
   },
   {
     q: 'Is charting really free in AXIVON?',
-    a: 'Yes. Chart x Pravex is built directly into AXIVON and is fully free on every plan, including Free. Open Chart x Pravex from the sidebar to use live candlestick charts, timeframes, indicators, alerts, bar replay, and a watchlist without leaving the app or opening a new tab.',
+    a: 'Yes. Live market charts powered by TradingView Lightweight Charts (Apache-2.0) are built directly into AXIVON and are free on every plan, including Free. Open Live Charts from the sidebar for real-time candlesticks, multiple timeframes, EMA/SMA/Bollinger Bands indicators, volume, and a watchlist without leaving the app.',
   },
   {
     q: 'Is AXIVON free to use, and what does Pro include?',
-    a: 'Yes. AXIVON Free is $0 forever and includes Chart x Pravex charting, 1 active account profile, MT5 HTML/XML/CSV imports, duplicate protection, manual logging, and the daily journal. Pro ($6.65/month or $66.50/year) unlocks unlimited accounts, prop-firm targets, MT5 mobile screenshot AI import, AI market bias analysis, 8-dimensional analytics, strategies, custom tags, attachments, and unlimited exports.',
+    a: 'Yes. AXIVON Free is $0 forever and includes live market charts, 1 active account profile, MT5 HTML/XML/CSV imports, duplicate protection, manual logging, and the daily journal. Pro ($6.65/month or $66.50/year) unlocks unlimited accounts, prop-firm targets, MT5 mobile screenshot AI import, AI market bias analysis, 8-dimensional analytics, strategies, custom tags, attachments, and unlimited exports.',
   },
   {
     q: 'What markets and prop firms does AXIVON work with?',

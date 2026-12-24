@@ -22,7 +22,7 @@ const PLANS: PlanCard[] = [
     name: 'Free',
     tagline: 'Essential MT5 journaling to get started.',
     features: [
-      'Free Chart x Pravex market charts',
+      'Free live candlestick market charts',
       '1 active account profile',
       'MT5 HTML, XML & CSV imports',
       'Duplicate trade protection',
@@ -137,7 +137,7 @@ export function LandingPricingSection() {
             className="mx-auto mt-4 max-w-2xl text-[15px] leading-relaxed sm:mt-5 sm:text-lg"
             style={{ color: 'var(--text-secondary)' }}
           >
-            Start free forever. Chart x Pravex charting is free for everyone. Upgrade when you manage multiple accounts.
+            Start free forever. Live market charts are free for everyone. Upgrade when you manage multiple accounts.
           </p>
         </div>
 

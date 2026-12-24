@@ -17,7 +17,7 @@ export function LandingPage() {
     <PublicLayout overlayHeader>
       <SeoHead
         title="AXIVON | Free Multi-Account Trade Journal, MT5 Analytics & Charts"
-        description="AXIVON is the free multi-account trade journal and MT5 analytics platform for forex, gold (XAUUSD), and prop firm traders. Import MT5 HTML, XML, CSV or mobile screenshots — plus free Chart x Pravex charts."
+        description="AXIVON is the free multi-account trade journal and MT5 analytics platform for forex, gold (XAUUSD), and prop firm traders. Import MT5 HTML, XML, CSV or mobile screenshots — plus free live market charts."
         path="/"
         keywords={[
           'AXIVON',
@@ -31,7 +31,7 @@ export function LandingPage() {
           'funded account trading journal',
           'forex trading journal',
           'XAUUSD gold trading journal',
-          'Chart x Pravex',
+          'live market charts',
           'zero broker passwords',
         ]}
       />
