@@ -55,9 +55,9 @@ export function LandingPage() {
           {/* Centered copy — sits below navbar with clean breathing room */}
           <div className="relative z-10 mx-auto w-full max-w-4xl shrink-0 px-5 pt-[clamp(5.5rem,15svh,9.5rem)] pb-5 text-center sm:px-10 sm:pb-6 lg:landscape:pt-[clamp(5.25rem,12.5vh,8.75rem)] lg:landscape:pb-3">
             <h1 className="mx-auto mb-3.5 text-[clamp(1.75rem,min(8.4vw,8.6vh),4.85rem)] font-bold leading-[1.05] tracking-[-0.035em] text-white sm:mb-4 sm:leading-[1.03]">
-              AXIVON Trade Journal
+              Verified Trade Data.
               <br />
-              Verified Trade Data. Built for Traders.
+              Built for Traders.
             </h1>
 
             <p
