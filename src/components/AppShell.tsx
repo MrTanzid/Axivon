@@ -20,7 +20,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       return false;
     }
   });
-  const isChartRoute = pathname === '/app/charts';
+  const isChartRoute = pathname === '/app/charts' || pathname.startsWith('/app/charts/');
   const [chartSidebarExpanded, setChartSidebarExpanded] = useState(false);
 
   // Automatically minimize the sidebar whenever the user navigates to Charts

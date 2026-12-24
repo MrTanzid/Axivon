@@ -69,6 +69,12 @@ function resolveTarget(req: ProxyRequest): string | null {
 
   if (!isAllowedPath(decodedPath)) return null;
 
+  // Pravex serves a 308 redirect from /chart to /chart/; normalize here to avoid
+  // an extra round-trip that can hit SPA fallback routes.
+  if (decodedPath === '/chart') {
+    decodedPath = '/chart/';
+  }
+
   requestUrl.searchParams.delete('path');
   const search = requestUrl.searchParams.toString();
   const upstream = new URL(`${decodedPath}${search ? `?${search}` : ''}`, UPSTREAM_ORIGIN);
