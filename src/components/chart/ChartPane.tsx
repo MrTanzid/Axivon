@@ -41,12 +41,12 @@ import {
   RotateCcw,
   SkipBack,
   SkipForward,
-  Timer,
   X,
 } from 'lucide-react';
 import { readCachedBars, writeCachedBars } from '../../chart/barCache';
 import { mergeCandles } from '../../chart/candles';
-import { PANE_INDICATOR_IDS } from '../../chart/indicators';
+import { CandleTimerPrimitive } from '../../chart/candleTimerPrimitive';
+import { calculateHeikinAshi, PANE_INDICATOR_IDS } from '../../chart/indicators';
 import { fetchCandles, fetchCandlesWithMeta, subscribeLiveCandles } from '../../chart/marketService';
 import { hexToRgba, type ChartPalette } from '../../chart/palette';
 import {
@@ -190,7 +190,6 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
   const [hoverCandle, setHoverCandle] = useState<OhlcCandle | null>(null);
   const [replayIndex, setReplayIndex] = useState<number | null>(null);
   const [replayPlaying, setReplayPlaying] = useState(false);
-  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const wrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -201,6 +200,11 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
   const subSeriesRef = useRef<Partial<Record<PaneIndicatorId, SubSeriesApi>>>({});
   const compareSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const alertLinesRef = useRef<IPriceLine[]>([]);
+  const timerPrimitiveRef = useRef<CandleTimerPrimitive | null>(null);
+  const timerPriceRef = useRef<number | null>(null);
+  const timerColorRef = useRef<string>(palette.up);
+  const timerTextRef = useRef('');
+  const srTimerRef = useRef<HTMLSpanElement>(null);
 
   const candlesRef = useRef<OhlcCandle[]>([]);
   const compareCandlesRef = useRef<OhlcCandle[]>([]);
@@ -256,10 +260,23 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
     () => (replayIndex === null ? candles : candles.slice(0, replayEnd)),
     [candles, replayIndex, replayEnd]
   );
+  const latestCandle = candles.length > 0 ? candles[candles.length - 1] : null;
 
   const indicatorEngine = useIndicatorEngine(visibleCandles, indicators);
   const indicatorOutput = indicatorEngine.output;
   const indicatorOutputRef = useRef<IndicatorComputation>(indicatorOutput);
+
+  const timerColor = useMemo(() => {
+    if (!latestCandle) return palette.up;
+    if (pane.chartType === 'line') return palette.line;
+    if (pane.chartType === 'area') return palette.areaLine;
+    if (pane.chartType === 'heikinAshi') {
+      const heikin = calculateHeikinAshi(visibleCandles);
+      const last = heikin[heikin.length - 1];
+      return last && last.close >= last.open ? palette.up : palette.down;
+    }
+    return latestCandle.close >= latestCandle.open ? palette.up : palette.down;
+  }, [latestCandle, visibleCandles, pane.chartType, palette]);
 
   symbolRef.current = symbol;
   timeframeRef.current = timeframe;
@@ -269,6 +286,8 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
   settingsRef.current = settings;
   alertsRef.current = alerts;
   paletteRef.current = palette;
+  timerPriceRef.current = latestCandle?.close ?? null;
+  timerColorRef.current = timerColor;
   loadedKeyRef.current = loadedKey;
   venueRef.current = venue;
   candlesRef.current = candles;
@@ -565,6 +584,15 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
       });
     }
 
+    const timerPrimitive = new CandleTimerPrimitive({
+      getPrice: () => timerPriceRef.current,
+      getBackgroundColor: () => timerColorRef.current,
+      initialText: timerTextRef.current,
+      initialEnabled: streamStatus === 'live' && replayIndex === null,
+    });
+    mainSeries.attachPrimitive(timerPrimitive);
+    timerPrimitiveRef.current = timerPrimitive;
+
     let volumeSeries: ISeriesApi<'Histogram'> | null = null;
     if (indicators.volume.enabled) {
       volumeSeries = lwc.addSeries(
@@ -760,6 +788,12 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
     return () => {
       lwc.unsubscribeCrosshairMove(handleCrosshairMove);
       lwc.timeScale().unsubscribeVisibleLogicalRangeChange(handleVisibleLogicalRangeChange);
+      try {
+        mainSeries.detachPrimitive(timerPrimitive);
+      } catch {
+        // The chart teardown below also removes attached primitives.
+      }
+      timerPrimitiveRef.current = null;
       lwc.remove();
       chartRef.current = null;
       mainSeriesRef.current = null;
@@ -1311,7 +1345,6 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
   );
 
   // Publish runtime info (venue, stream state, bar count, replay status) upward.
-  const latestCandle = candles.length > 0 ? candles[candles.length - 1] : null;
   useEffect(() => {
     callbacksRef.current.onPaneState(paneId, {
       venue,
@@ -1342,13 +1375,54 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
     replayPlaying,
   ]);
 
-  // Tick the candle close countdown while the live candle is on screen.
+  // Candle-close countdown: drawn by the price-axis primitive (no React re-renders).
+  // Ticks are aligned to the next wall-clock second so digits never jump or drift.
   useEffect(() => {
-    setNowMs(Date.now());
-    if (streamStatus !== 'live' || replayIndex !== null) return;
-    const timer = window.setInterval(() => setNowMs(Date.now()), 500);
-    return () => window.clearInterval(timer);
-  }, [streamStatus, replayIndex, timeframe, symbolId]);
+    const active = streamStatus === 'live' && replayIndex === null;
+    const sr = srTimerRef.current;
+    if (!active) {
+      timerPrimitiveRef.current?.setEnabled(false);
+      if (sr) {
+        sr.hidden = true;
+        sr.textContent = '';
+      }
+      return;
+    }
+    const timer = timerPrimitiveRef.current;
+    if (!timer) return;
+    const intervalMs = rangeToTimeframeMs(timeframe);
+    let timeoutId: number | null = null;
+    let cancelled = false;
+
+    const tick = () => {
+      if (cancelled) return;
+      const now = Date.now();
+      const text = formatCandleCountdown(candleRemainingMs(intervalMs, now));
+      timerTextRef.current = text;
+      timer.setText(text);
+      timer.setEnabled(true);
+      if (sr) {
+        sr.hidden = false;
+        if (sr.textContent !== text) sr.textContent = text;
+        sr.setAttribute('aria-label', `Candle closes in ${text}`);
+      }
+      timeoutId = window.setTimeout(tick, 1000 - (now % 1000) + 10);
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+      tick();
+    };
+
+    tick();
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      cancelled = true;
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [streamStatus, replayIndex, timeframe, chartEpoch]);
 
   // ---------------------------------------------------------------------------
   // Derived legend values.
@@ -1366,27 +1440,6 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
   const displayTimeText = displayCandle
     ? formatCrosshairTime(displayCandle.time as Time, settings.timezone)
     : null;
-
-  // Current-candle close countdown, anchored beneath the live price label.
-  const timeframeMs = rangeToTimeframeMs(timeframe);
-  const liveTimerVisible =
-    streamStatus === 'live' && replayIndex === null && latestCandle !== null;
-  const liveTimerText = liveTimerVisible
-    ? formatCandleCountdown(candleRemainingMs(timeframeMs, nowMs))
-    : '';
-  const liveTimerTop = (() => {
-    if (!liveTimerVisible || !latestCandle) return null;
-    const chart = chartRef.current;
-    const series = mainSeriesRef.current;
-    if (!chart || !series) return null;
-    const y = series.priceToCoordinate(latestCandle.close);
-    if (y === null || !Number.isFinite(y)) return null;
-    const paneHeight = chart.paneSize(0).height;
-    if (paneHeight <= 0) return null;
-    const below = y + 12;
-    return below + 20 <= paneHeight ? below : Math.max(4, y - 25);
-  })();
-  const liveTimerUp = latestCandle ? latestCandle.close >= latestCandle.open : true;
 
   const indicatorChips: Array<{ key: string; label: string; value: string; color: string }> = [];
   if (displayCandle) {
@@ -1510,6 +1563,7 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
       }}
     >
       <div ref={containerRef} className="absolute inset-0 z-0" />
+      <span ref={srTimerRef} role="timer" className="sr-only" />
 
       {settings.showWatermark && (
         <div className="pointer-events-none absolute inset-y-0 left-0 right-14 z-[5] flex flex-col items-center justify-center overflow-hidden select-none">
@@ -1640,32 +1694,6 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
           </div>
         )}
       </div>
-
-      {/* Current-candle close countdown, attached under the live price label */}
-      {liveTimerTop !== null && latestCandle && (
-        <div
-          className="pointer-events-none absolute z-20 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] leading-none font-semibold tabular-nums"
-          style={{
-            top: liveTimerTop,
-            right: 2,
-            backgroundColor: hexToRgba(palette.background, 0.92),
-            color: palette.textStrong,
-            border: `1px solid ${hexToRgba(liveTimerUp ? palette.up : palette.down, 0.65)}`,
-            boxShadow: `0 1px 6px ${hexToRgba('#000000', 0.35)}`,
-            backdropFilter: 'blur(4px)',
-          }}
-          role="timer"
-          aria-label={`Candle closes in ${liveTimerText}`}
-          title={`Time remaining in the current ${timeframe} candle`}
-        >
-          <Timer
-            className="h-3 w-3 shrink-0"
-            style={{ color: liveTimerUp ? palette.up : palette.down }}
-            aria-hidden="true"
-          />
-          <span>{liveTimerText}</span>
-        </div>
-      )}
 
       {/* Replay transport */}
       {replayIndex !== null && (
