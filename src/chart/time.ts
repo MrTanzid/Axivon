@@ -134,3 +134,13 @@ export function formatCandleCountdown(ms: number): string {
   const ss = String(seconds).padStart(2, '0');
   return hours > 0 ? `${String(hours).padStart(2, '0')}:${mm}:${ss}` : `${mm}:${ss}`;
 }
+
+/** Shorter countdown for narrow price axes: MM:SS under an hour, HH:MM otherwise. */
+export function formatCandleCountdownCompact(ms: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const mm = String(minutes).padStart(2, '0');
+  if (hours > 0) return `${String(hours).padStart(2, '0')}:${mm}`;
+  return `${mm}:${String(totalSeconds % 60).padStart(2, '0')}`;
+}

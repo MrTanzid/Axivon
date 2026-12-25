@@ -6,7 +6,18 @@ import {
   candleTimerStackOffset,
   clampCandleTimerCoordinate,
   contrastTextColor,
+  lwcMeasureText,
+  padTextToWidth,
 } from '../src/chart/candleTimerPrimitive';
+
+function fakeMeasure(text: string): number {
+  return Array.from(text).reduce((sum, ch) => {
+    if (ch === ' ') return sum + 4;
+    if (ch === '\u2009') return sum + 2;
+    if (ch === '\u200A') return sum + 1;
+    return sum + 7;
+  }, 0);
+}
 
 function attachPrimitive(
   primitive: CandleTimerPrimitive,
@@ -113,5 +124,96 @@ describe('candle timer price-axis label', () => {
 
     timer.detached();
     expect(timer.priceAxisViews()[0].visible?.()).toBe(false);
+  });
+
+  it('measures labels the same way Lightweight Charts does', () => {
+    expect(lwcMeasureText('3645.00')).toBe('0000.00');
+    expect(lwcMeasureText('01:03')).toBe('01:00');
+    expect(lwcMeasureText('12:34:56')).toBe('10:00:00');
+  });
+
+  it('pads the timer label to the price label width with invisible spaces', () => {
+    // "0640.00" is 7*7 = 49 wide; "01:00" is 35 wide -> 3 spaces (47) + thin (2) = 49.
+    const padded = padTextToWidth('01:03', '3645.00', fakeMeasure);
+    expect(padded).toBe('01:03   \u2009');
+    expect(fakeMeasure(padded)).toBe(fakeMeasure('3645.00'));
+
+    // Labels at least as wide as the price label stay untouched.
+    expect(padTextToWidth('12:34:56', '3645.00', fakeMeasure)).toBe('12:34:56');
+    expect(padTextToWidth('01:03', '01:03', fakeMeasure)).toBe('01:03');
+    expect(padTextToWidth('', '3645.00', fakeMeasure)).toBe('');
+    expect(padTextToWidth('01:03', '', fakeMeasure)).toBe('01:03');
+    // A broken measurer can never cause an infinite loop or add padding.
+    expect(padTextToWidth('01:03', '3645.00', () => 0)).toBe('01:03');
+  });
+
+  it('renders the timer badge at the same width as the live price label', () => {
+    let priceText = '3645.00';
+    const timer = new CandleTimerPrimitive({
+      getPrice: () => 3645,
+      getBackgroundColor: () => '#10b981',
+      getPriceLabelText: () => priceText,
+      measureText: fakeMeasure,
+      initialText: '01:03',
+      initialEnabled: true,
+    });
+    const view = timer.priceAxisViews()[0];
+
+    expect(view.text().trimEnd()).toBe('01:03');
+    expect(fakeMeasure(view.text())).toBe(fakeMeasure(priceText));
+
+    // When the live price grows a digit, the timer badge widens with it.
+    priceText = '13645.00';
+    expect(fakeMeasure(view.text())).toBe(fakeMeasure(priceText));
+    expect(view.text().trimEnd()).toBe('01:03');
+
+    // Cached padding is stable while both texts are unchanged.
+    expect(view.text()).toBe(view.text());
+  });
+
+  it('drops seconds only when a long countdown would outgrow a short price label', () => {
+    let priceText = '7402.0'; // 6 chars -> 42
+    const timer = new CandleTimerPrimitive({
+      getPrice: () => 7402,
+      getBackgroundColor: () => '#10b981',
+      getPriceLabelText: () => priceText,
+      measureText: fakeMeasure,
+      initialText: '',
+      initialEnabled: true,
+    });
+    timer.setText('05:42:41', '05:42');
+    const view = timer.priceAxisViews()[0];
+    // "05:42:41" would be 56 wide (> 42), so the compact 35-wide "05:42" is used and padded.
+    expect(timer.visibleText()).toBe('05:42');
+    expect(fakeMeasure(view.text())).toBe(fakeMeasure(priceText));
+    expect(view.text()).not.toContain(':41');
+
+    // With a wide enough price label the seconds come back and match its width.
+    priceText = '13645.00'; // 8 chars -> 56
+    expect(timer.visibleText()).toBe('05:42:41');
+    expect(fakeMeasure(view.text())).toBe(fakeMeasure(priceText));
+  });
+
+  it('does not request a chart redraw while the compact badge text is unchanged', () => {
+    const timer = new CandleTimerPrimitive({
+      getPrice: () => 7402,
+      getBackgroundColor: () => '#10b981',
+      getPriceLabelText: () => '7402.0',
+      measureText: fakeMeasure,
+      initialText: '',
+      initialEnabled: true,
+    });
+    const { requestUpdate } = attachPrimitive(timer);
+    timer.setText('05:42:41', '05:42');
+    expect(requestUpdate).toHaveBeenCalledTimes(1);
+    requestUpdate.mockClear();
+
+    // Seconds tick, but the compact badge shown on the axis stays "05:42".
+    timer.setText('05:42:40', '05:42');
+    expect(requestUpdate).not.toHaveBeenCalled();
+
+    // Crossing a minute boundary does redraw.
+    timer.setText('05:41:59', '05:41');
+    expect(requestUpdate).toHaveBeenCalledTimes(1);
   });
 });

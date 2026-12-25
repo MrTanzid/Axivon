@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candleRemainingMs, formatCandleCountdown } from '../src/chart/time';
+import { candleRemainingMs, formatCandleCountdown, formatCandleCountdownCompact } from '../src/chart/time';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -27,5 +27,14 @@ describe('candle countdown helpers', () => {
     expect(formatCandleCountdown(14 * MINUTE + 5_000)).toBe('14:05');
     expect(formatCandleCountdown(HOUR + 2 * MINUTE + 3_000)).toBe('01:02:03');
     expect(formatCandleCountdown(DAY - 1_000)).toBe('23:59:59');
+  });
+
+  it('offers a compact HH:MM countdown when hours are shown', () => {
+    expect(formatCandleCountdownCompact(0)).toBe('00:00');
+    expect(formatCandleCountdownCompact(59_001)).toBe('01:00');
+    expect(formatCandleCountdownCompact(14 * MINUTE + 5_000)).toBe('14:05');
+    expect(formatCandleCountdownCompact(HOUR + 2 * MINUTE + 3_000)).toBe('01:02');
+    expect(formatCandleCountdownCompact(DAY - 1_000)).toBe('23:59');
+    expect(formatCandleCountdownCompact(DAY)).toBe('24:00');
   });
 });

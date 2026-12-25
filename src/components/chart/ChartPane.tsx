@@ -45,7 +45,7 @@ import {
 } from 'lucide-react';
 import { readCachedBars, writeCachedBars } from '../../chart/barCache';
 import { mergeCandles } from '../../chart/candles';
-import { CandleTimerPrimitive } from '../../chart/candleTimerPrimitive';
+import { CandleTimerPrimitive, DEFAULT_CHART_FONT_FAMILY } from '../../chart/candleTimerPrimitive';
 import { calculateHeikinAshi, PANE_INDICATOR_IDS } from '../../chart/indicators';
 import { fetchCandles, fetchCandlesWithMeta, subscribeLiveCandles } from '../../chart/marketService';
 import { hexToRgba, type ChartPalette } from '../../chart/palette';
@@ -61,6 +61,7 @@ import {
 import {
   candleRemainingMs,
   formatCandleCountdown,
+  formatCandleCountdownCompact,
   formatCrosshairTime,
   formatTickMark,
 } from '../../chart/time';
@@ -277,6 +278,27 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
     }
     return latestCandle.close >= latestCandle.open ? palette.up : palette.down;
   }, [latestCandle, visibleCandles, pane.chartType, palette]);
+
+  // Live price-axis label text the timer badge sits under. The timer label pads
+  // itself to this text's width so both labels line up in one full-width column.
+  const timerReferenceText = useCallback(() => {
+    const price = timerPriceRef.current;
+    const series = mainSeriesRef.current;
+    if (price === null || !series) return '';
+    if (settingsRef.current.priceScaleMode === 'percent') {
+      const range = chartRef.current?.timeScale().getVisibleLogicalRange();
+      const bars = visibleCandlesRef.current;
+      if (range && bars.length > 0) {
+        const index = Math.max(0, Math.min(bars.length - 1, Math.ceil(range.from)));
+        const base = bars[index]?.close;
+        if (base !== undefined && Number.isFinite(base) && base !== 0) {
+          const percent = ((price - base) / base) * 100;
+          return `${percent < 0 ? '\u2212' : ''}${Math.abs(percent).toFixed(2)}%`;
+        }
+      }
+    }
+    return series.priceFormatter().format(price);
+  }, []);
 
   symbolRef.current = symbol;
   timeframeRef.current = timeframe;
@@ -496,7 +518,7 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
       layout: {
         background: { type: ColorType.Solid, color: pal.background },
         textColor: pal.text,
-        fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+        fontFamily: DEFAULT_CHART_FONT_FAMILY,
         fontSize: 12,
         attributionLogo: false,
       },
@@ -587,6 +609,7 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
     const timerPrimitive = new CandleTimerPrimitive({
       getPrice: () => timerPriceRef.current,
       getBackgroundColor: () => timerColorRef.current,
+      getPriceLabelText: timerReferenceText,
       initialText: timerTextRef.current,
       initialEnabled: streamStatus === 'live' && replayIndex === null,
     });
@@ -818,6 +841,7 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
     settings.timezone,
     settings.priceScaleMode,
     loadOlderCandles,
+    timerReferenceText,
   ]);
 
   // Push candles, indicator output, compare data and alert lines into the chart.
@@ -1397,14 +1421,17 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
     const tick = () => {
       if (cancelled) return;
       const now = Date.now();
-      const text = formatCandleCountdown(candleRemainingMs(intervalMs, now));
+      const remaining = candleRemainingMs(intervalMs, now);
+      const text = formatCandleCountdown(remaining);
+      const compact = formatCandleCountdownCompact(remaining);
       timerTextRef.current = text;
-      timer.setText(text);
+      timer.setText(text, compact);
       timer.setEnabled(true);
       if (sr) {
+        const shown = timer.visibleText();
         sr.hidden = false;
-        if (sr.textContent !== text) sr.textContent = text;
-        sr.setAttribute('aria-label', `Candle closes in ${text}`);
+        if (sr.textContent !== shown) sr.textContent = shown;
+        sr.setAttribute('aria-label', `Candle closes in ${shown}`);
       }
       timeoutId = window.setTimeout(tick, 1000 - (now % 1000) + 10);
     };
