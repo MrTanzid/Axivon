@@ -1,926 +1,894 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import {
-  CandlestickSeries,
-  ColorType,
-  createChart,
-  CrosshairMode,
-  HistogramSeries,
-  LineSeries,
-  LineStyle,
-  type IChartApi,
-  type ISeriesApi,
-  type LogicalRange,
-  type MouseEventParams,
-  type Time,
-} from 'lightweight-charts';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Maximize2,
-  Minimize2,
-  PanelRightClose,
-  PanelRightOpen,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  X,
-} from 'lucide-react';
 import { useApp } from '../data/AppContext';
+import { ChartTopBar } from '../components/chart/ChartTopBar';
+import { ChartPane, type ChartPaneHandle } from '../components/chart/ChartPane';
+import { DrawingToolbar } from '../components/chart/DrawingToolbar';
+import { RangeFooter } from '../components/chart/RangeFooter';
+import { RightPanel } from '../components/chart/RightPanel';
 import {
-  calculateBollingerBands,
-  calculateEMA,
-  calculateSMA,
-  DEFAULT_SYMBOL_ID,
-  DEFAULT_TIMEFRAME,
-  fetchCandles,
-  fetchWatchlistQuotes,
+  AlertModal,
+  IndicatorsModal,
+  SettingsModal,
+  ShortcutsModal,
+} from '../components/chart/ChartModals';
+import {
+  rangeEquals,
+  type CrosshairSync,
+  type LogicalRangeLike,
+  type PaneRangeRequest,
+  type PaneRuntimeState,
+  type RangeSync,
+} from '../components/chart/paneUtils';
+import { fetchWatchlistQuotes } from '../chart/marketService';
+import { getThemePalette } from '../chart/palette';
+import {
   formatChartPrice,
-  formatCompactVolume,
   getMarketSymbol,
+  getRangeSpanMs,
   getTimeframeOption,
-  MARKET_CATEGORIES,
   MARKET_SYMBOLS,
-  mergeCandles,
-  RANGE_PRESETS,
-  subscribeLiveCandle,
   TIMEFRAME_OPTIONS,
-  type ChartTimeframe,
-  type MarketSymbol,
-  type OhlcCandle,
-  type StreamStatus,
-  type TickerQuote,
-} from '../data/marketData';
+  type RangePreset,
+} from '../chart/symbols';
+import {
+  createPaneId,
+  loadAlerts,
+  loadDrawingsMap,
+  loadNotes,
+  loadWorkspace,
+  requiredPaneCount,
+  saveAlerts,
+  saveDrawingsMap,
+  saveNotes,
+  saveWorkspace,
+  type ChartWorkspace,
+  type DrawingsMap,
+} from '../chart/storage';
+import type {
+  ChartLayout,
+  ChartPaneConfig,
+  ChartSettings,
+  ChartTimeframe,
+  ChartType,
+  Drawing,
+  DrawingTool,
+  IndicatorId,
+  OhlcCandle,
+  PriceAlert,
+  RightPanelTab,
+  TickerQuote,
+  TimezoneId,
+} from '../chart/types';
 
-const STORAGE_KEY = 'axivon_chart_prefs_v1';
+const EMPTY_DRAWINGS: Drawing[] = [];
+const EMPTY_PANES: ChartPaneConfig[] = [];
 
-interface IndicatorState {
-  volume: boolean;
-  ema20: boolean;
-  ema50: boolean;
-  sma200: boolean;
-  bb: boolean;
+type ModalId = 'settings' | 'indicators' | 'alert' | 'shortcuts' | null;
+
+interface DrawingSelection {
+  key: string;
+  id: string;
 }
 
-interface ChartPrefs {
-  symbolId: string;
-  timeframe: ChartTimeframe;
-  indicators: IndicatorState;
-  watchlistOpen: boolean;
+interface HistoryEntry {
+  undo: Drawing[][];
+  redo: Drawing[][];
 }
 
-const DEFAULT_INDICATORS: IndicatorState = {
-  volume: true,
-  ema20: false,
-  ema50: false,
-  sma200: false,
-  bb: false,
-};
-
-function loadChartPrefs(): ChartPrefs {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<ChartPrefs>;
-      return {
-        symbolId: getMarketSymbol(parsed.symbolId).id,
-        timeframe: getTimeframeOption(parsed.timeframe).id,
-        indicators: {
-          ...DEFAULT_INDICATORS,
-          ...(parsed.indicators ?? {}),
-        },
-        watchlistOpen: typeof parsed.watchlistOpen === 'boolean' ? parsed.watchlistOpen : true,
-      };
-    }
-  } catch {
-    // Ignore storage errors in restricted environments.
+function sameRuntimeState(a: PaneRuntimeState | undefined, b: PaneRuntimeState): boolean {
+  if (!a) return false;
+  if (
+    a.venue !== b.venue ||
+    a.streamStatus !== b.streamStatus ||
+    a.loading !== b.loading ||
+    a.loadingOlder !== b.loadingOlder ||
+    a.error !== b.error ||
+    a.barCount !== b.barCount ||
+    a.visibleBarCount !== b.visibleBarCount ||
+    a.replayActive !== b.replayActive ||
+    a.replayIndex !== b.replayIndex ||
+    a.replayTotal !== b.replayTotal ||
+    a.replayPlaying !== b.replayPlaying
+  ) {
+    return false;
   }
-  return {
-    symbolId: DEFAULT_SYMBOL_ID,
-    timeframe: DEFAULT_TIMEFRAME,
-    indicators: DEFAULT_INDICATORS,
-    watchlistOpen: true,
-  };
+  const ca = a.lastCandle;
+  const cb = b.lastCandle;
+  if (ca === cb) return true;
+  if (!ca || !cb) return false;
+  return (
+    ca.time === cb.time &&
+    ca.open === cb.open &&
+    ca.high === cb.high &&
+    ca.low === cb.low &&
+    ca.close === cb.close &&
+    ca.volume === cb.volume
+  );
 }
 
-function saveChartPrefs(prefs: ChartPrefs) {
+/** Apply valid `?symbol=` / `?tf=` deep-link params to the active pane before first render. */
+function loadInitialWorkspace(): ChartWorkspace {
+  const base = loadWorkspace();
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
-  } catch {
-    // Ignore storage errors.
-  }
-}
-
-function getThemePalette(theme: 'dark' | 'light') {
-  if (theme === 'light') {
+    const params = new URLSearchParams(window.location.search);
+    const symbolParam = params.get('symbol')?.trim();
+    const tfParam = params.get('tf')?.trim();
+    if (!symbolParam && !tfParam) return base;
+    const activeIndex = Math.min(Math.max(0, base.activePaneIndex), base.panes.length - 1);
+    const activePane = base.panes[activeIndex];
+    if (!activePane) return base;
+    const symbolMatch = symbolParam
+      ? MARKET_SYMBOLS.find((symbol) => symbol.id.toUpperCase() === symbolParam.toUpperCase())
+      : undefined;
+    const tfMatch = tfParam
+      ? TIMEFRAME_OPTIONS.find((option) => option.id.toLowerCase() === tfParam.toLowerCase())
+      : undefined;
+    const symbolId = symbolMatch?.id ?? activePane.symbolId;
+    const timeframe = tfMatch?.id ?? activePane.timeframe;
+    if (symbolId === activePane.symbolId && timeframe === activePane.timeframe) return base;
     return {
-      background: '#fcfcfd',
-      text: '#3f3f46',
-      grid: 'rgba(0, 0, 0, 0.06)',
-      border: 'rgba(0, 0, 0, 0.1)',
-      crosshair: 'rgba(63, 63, 70, 0.45)',
-      crosshairLabel: '#18181b',
-      up: '#0f8a5f',
-      down: '#c93b46',
-      volUp: 'rgba(15, 138, 95, 0.28)',
-      volDown: 'rgba(201, 59, 70, 0.28)',
-      ema20: '#059669',
-      ema50: '#d97706',
-      sma200: '#2563eb',
-      bbLine: 'rgba(100, 116, 139, 0.65)',
-      bbMid: 'rgba(100, 116, 139, 0.4)',
+      ...base,
+      panes: base.panes.map((pane, index) =>
+        index === activeIndex ? { ...pane, symbolId, timeframe } : pane
+      ),
     };
+  } catch {
+    return base;
   }
-  return {
-    background: '#08080b',
-    text: '#a1a1aa',
-    grid: 'rgba(255, 255, 255, 0.055)',
-    border: 'rgba(255, 255, 255, 0.09)',
-    crosshair: 'rgba(212, 212, 216, 0.35)',
-    crosshairLabel: '#18181b',
-    up: '#10b981',
-    down: '#f43f5e',
-    volUp: 'rgba(16, 185, 129, 0.24)',
-    volDown: 'rgba(244, 63, 94, 0.24)',
-    ema20: '#34d399',
-    ema50: '#fbbf24',
-    sma200: '#60a5fa',
-    bbLine: 'rgba(148, 163, 184, 0.55)',
-    bbMid: 'rgba(148, 163, 184, 0.35)',
-  };
-}
-
-function formatClock(now: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const offsetMin = -now.getTimezoneOffset();
-  const sign = offsetMin >= 0 ? '+' : '-';
-  const absH = Math.floor(Math.abs(offsetMin) / 60);
-  const absM = Math.abs(offsetMin) % 60;
-  const tz = absM === 0 ? `UTC${sign}${absH}` : `UTC${sign}${absH}:${pad(absM)}`;
-  return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} ${tz}`;
 }
 
 export function ChartsPage() {
-  const { resolvedTheme } = useApp();
-  const [searchParams, setSearchParams] = useSearchParams();
-
-  const initialPrefs = useMemo(() => {
-    const stored = loadChartPrefs();
-    const urlSym = searchParams.get('symbol') ?? searchParams.get('s');
-    const urlTf = searchParams.get('tf') ?? searchParams.get('i');
-    return {
-      ...stored,
-      symbolId: urlSym ? getMarketSymbol(urlSym).id : stored.symbolId,
-      timeframe: urlTf ? getTimeframeOption(urlTf).id : stored.timeframe,
-    };
-    // Only evaluate initial URL params on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const [symbolId, setSymbolId] = useState<string>(initialPrefs.symbolId);
-  const [timeframe, setTimeframe] = useState<ChartTimeframe>(initialPrefs.timeframe);
-  const [indicators, setIndicators] = useState<IndicatorState>(initialPrefs.indicators);
-  const [watchlistOpen, setWatchlistOpen] = useState<boolean>(initialPrefs.watchlistOpen);
-  const [mobileWatchlistOpen, setMobileWatchlistOpen] = useState(false);
-  const [watchlistQuery, setWatchlistQuery] = useState('');
-
-  const [quotes, setQuotes] = useState<Record<string, TickerQuote>>({});
-  const [loading, setLoading] = useState(true);
-  const [loadingOlder, setLoadingOlder] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [streamStatus, setStreamStatus] = useState<StreamStatus>('connecting');
-  const [reloadNonce, setReloadNonce] = useState(0);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [clockText, setClockText] = useState(() => formatClock(new Date()));
-
-  const [displayCandle, setDisplayCandle] = useState<OhlcCandle | null>(null);
-  const [hasCandles, setHasCandles] = useState(false);
-
+  const { resolvedTheme, pushToast } = useApp();
   const rootRef = useRef<HTMLElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<IChartApi | null>(null);
-  const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
-  const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
-  const ema20SeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const ema50SeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const sma200SeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const bbUpperSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const bbMiddleSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const bbLowerSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
 
-  const candlesRef = useRef<OhlcCandle[]>([]);
-  const symbolRef = useRef<MarketSymbol>(getMarketSymbol(symbolId));
-  const timeframeRef = useRef<ChartTimeframe>(timeframe);
-  const indicatorsRef = useRef<IndicatorState>(indicators);
-  const themeRef = useRef<'dark' | 'light'>(resolvedTheme);
-  const loadingOlderRef = useRef(false);
-  const noMoreOlderRef = useRef(false);
-  const hoveringRef = useRef(false);
-  const pendingRangeRef = useRef<number | null>(null);
+  const [workspace, setWorkspace] = useState<ChartWorkspace>(() => loadInitialWorkspace());
+  const [drawingsMap, setDrawingsMap] = useState<DrawingsMap>(() => loadDrawingsMap());
+  const [alerts, setAlerts] = useState<PriceAlert[]>(() => loadAlerts());
+  const [notes, setNotes] = useState<Record<string, string>>(() => loadNotes());
+  const [quotes, setQuotes] = useState<Record<string, TickerQuote>>({});
+  const [paneStates, setPaneStates] = useState<Record<string, PaneRuntimeState>>({});
+  const [activeTool, setActiveTool] = useState<DrawingTool>('cursor');
+  const [selection, setSelection] = useState<DrawingSelection | null>(null);
+  const [syncCrosshair, setSyncCrosshair] = useState<CrosshairSync | null>(null);
+  const [syncRange, setSyncRange] = useState<RangeSync | null>(null);
+  const [rangeRequest, setRangeRequest] = useState<PaneRangeRequest | null>(null);
+  const [historyTick, setHistoryTick] = useState(0);
+  const [modal, setModal] = useState<ModalId>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
+  );
 
-  const symbol = useMemo(() => getMarketSymbol(symbolId), [symbolId]);
+  const paneRefs = useRef<Record<string, ChartPaneHandle | null>>({});
+  const historyRef = useRef<Record<string, HistoryEntry>>({});
+  const rangeRequestIdRef = useRef(0);
+
+  const workspaceRef = useRef(workspace);
+  workspaceRef.current = workspace;
+  const drawingsMapRef = useRef(drawingsMap);
+  drawingsMapRef.current = drawingsMap;
+  const alertsRef = useRef(alerts);
+  alertsRef.current = alerts;
+  const paneStatesRef = useRef(paneStates);
+  paneStatesRef.current = paneStates;
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  const activeToolRef = useRef(activeTool);
+  activeToolRef.current = activeTool;
+
   const palette = useMemo(() => getThemePalette(resolvedTheme), [resolvedTheme]);
 
+  const safeActiveIndex = Math.min(Math.max(0, workspace.activePaneIndex), workspace.panes.length - 1);
+  const activePaneConfig = workspace.panes[safeActiveIndex] ?? workspace.panes[0];
+  const activeSymbol = useMemo(() => getMarketSymbol(activePaneConfig?.symbolId), [activePaneConfig?.symbolId]);
+  const activeKey = activePaneConfig ? `${activePaneConfig.symbolId}:${activePaneConfig.timeframe}` : '';
+  const activeKeyRef = useRef(activeKey);
+  activeKeyRef.current = activeKey;
+  const activePaneIdRef = useRef(activePaneConfig?.id ?? '');
+  activePaneIdRef.current = activePaneConfig?.id ?? '';
+
+  const activePaneState = activePaneConfig ? paneStates[activePaneConfig.id] ?? null : null;
+  const activeQuote = quotes[activeSymbol.coin];
+  const activeDrawings = drawingsMap[activeKey] ?? EMPTY_DRAWINGS;
+  const activeHistory = historyRef.current[activeKey];
+  const canUndo = (activeHistory?.undo.length ?? 0) > 0;
+  const canRedo = (activeHistory?.redo.length ?? 0) > 0;
+  void historyTick;
+  const activeSelectedId =
+    selection && selection.key === activeKey && activeDrawings.some((drawing) => drawing.id === selection.id)
+      ? selection.id
+      : null;
+  const replayActive = Boolean(activePaneState?.replayActive);
+  const activeSymbolAlertCount = alerts.filter(
+    (alert) => alert.symbolId === activeSymbol.id && !alert.triggeredAt
+  ).length;
+
+  // ---------------------------------------------------------------------------
+  // Persistence
+  // ---------------------------------------------------------------------------
   useEffect(() => {
-    symbolRef.current = symbol;
-  }, [symbol]);
+    saveWorkspace(workspace);
+  }, [workspace]);
 
   useEffect(() => {
-    timeframeRef.current = timeframe;
-  }, [timeframe]);
+    saveDrawingsMap(drawingsMap);
+  }, [drawingsMap]);
 
   useEffect(() => {
-    indicatorsRef.current = indicators;
-  }, [indicators]);
+    saveAlerts(alerts);
+  }, [alerts]);
 
   useEffect(() => {
-    themeRef.current = resolvedTheme;
-  }, [resolvedTheme]);
+    saveNotes(notes);
+  }, [notes]);
 
-  // Persist user preferences and keep URL shareable.
+  // Reflect the active chart in the URL for deep-linking and reloads.
   useEffect(() => {
-    saveChartPrefs({ symbolId, timeframe, indicators, watchlistOpen });
-  }, [symbolId, timeframe, indicators, watchlistOpen]);
-
-  useEffect(() => {
-    const next = new URLSearchParams(searchParams);
-    if (next.get('symbol') !== symbolId || next.get('tf') !== timeframe) {
-      next.delete('s');
-      next.delete('i');
-      next.set('symbol', symbolId);
-      next.set('tf', timeframe);
-      setSearchParams(next, { replace: true });
-    }
-  }, [symbolId, timeframe, searchParams, setSearchParams]);
-
-  // Live clock tick.
-  useEffect(() => {
-    const timer = window.setInterval(() => setClockText(formatClock(new Date())), 1_000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  // Fullscreen listener.
-  useEffect(() => {
-    const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
-    document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
-
-  const syncIndicators = useCallback((candles: OhlcCandle[]) => {
-    const ind = indicatorsRef.current;
-    const pal = getThemePalette(themeRef.current);
-
-    if (volumeSeriesRef.current) {
-      volumeSeriesRef.current.setData(
-        ind.volume
-          ? candles.map((c) => ({
-              time: c.time,
-              value: c.volume,
-              color: c.close >= c.open ? pal.volUp : pal.volDown,
-            }))
-          : []
-      );
-    }
-    if (ema20SeriesRef.current) {
-      ema20SeriesRef.current.setData(ind.ema20 ? calculateEMA(candles, 20) : []);
-    }
-    if (ema50SeriesRef.current) {
-      ema50SeriesRef.current.setData(ind.ema50 ? calculateEMA(candles, 50) : []);
-    }
-    if (sma200SeriesRef.current) {
-      sma200SeriesRef.current.setData(ind.sma200 ? calculateSMA(candles, 200) : []);
-    }
-    if (bbUpperSeriesRef.current && bbMiddleSeriesRef.current && bbLowerSeriesRef.current) {
-      if (ind.bb) {
-        const bands = calculateBollingerBands(candles, 20, 2);
-        bbUpperSeriesRef.current.setData(bands.upper);
-        bbMiddleSeriesRef.current.setData(bands.middle);
-        bbLowerSeriesRef.current.setData(bands.lower);
-      } else {
-        bbUpperSeriesRef.current.setData([]);
-        bbMiddleSeriesRef.current.setData([]);
-        bbLowerSeriesRef.current.setData([]);
-      }
-    }
-  }, []);
-
-  const loadOlderCandles = useCallback(async () => {
-    if (loadingOlderRef.current || noMoreOlderRef.current || candlesRef.current.length === 0) {
-      return;
-    }
-    const activeSym = symbolRef.current;
-    const activeTf = timeframeRef.current;
-    const tfOption = getTimeframeOption(activeTf);
-    const earliestTimeMs = candlesRef.current[0].time * 1000;
-    const endTimeMs = earliestTimeMs - 1;
-    const startTimeMs = Math.max(0, endTimeMs - tfOption.pageSpanMs);
-
-    loadingOlderRef.current = true;
-    setLoadingOlder(true);
-
+    if (!activePaneConfig) return;
     try {
-      const older = await fetchCandles(activeSym, activeTf, { startTimeMs, endTimeMs });
-      if (symbolRef.current.id !== activeSym.id || timeframeRef.current !== activeTf) {
-        return;
+      const url = new URL(window.location.href);
+      if (
+        url.searchParams.get('symbol') !== activePaneConfig.symbolId ||
+        url.searchParams.get('tf') !== activePaneConfig.timeframe
+      ) {
+        url.searchParams.set('symbol', activePaneConfig.symbolId);
+        url.searchParams.set('tf', activePaneConfig.timeframe);
+        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
       }
-      if (older.length === 0) {
-        noMoreOlderRef.current = true;
-        return;
-      }
-      const prevLen = candlesRef.current.length;
-      const merged = mergeCandles(older, candlesRef.current);
-      if (merged.length <= prevLen) {
-        noMoreOlderRef.current = true;
-        return;
-      }
-      candlesRef.current = merged;
-      candleSeriesRef.current?.setData(merged);
-      syncIndicators(merged);
     } catch {
-      // Keep existing candles intact on transient pagination errors.
-    } finally {
-      loadingOlderRef.current = false;
-      setLoadingOlder(false);
+      // Ignore history failures.
     }
-  }, [syncIndicators]);
+  }, [activePaneConfig]);
 
-  // Create chart instance once.
+  // Desktop/mobile breakpoint tracking.
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+    const media = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => setIsDesktop(media.matches);
+    onChange();
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
 
-    const pal = getThemePalette(themeRef.current);
-    const chart = createChart(container, {
-      width: container.clientWidth || 800,
-      height: container.clientHeight || 500,
-      autoSize: false,
-      layout: {
-        background: { type: ColorType.Solid, color: pal.background },
-        textColor: pal.text,
-        fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-        fontSize: 12,
-        attributionLogo: true,
-      },
-      grid: {
-        vertLines: { color: pal.grid },
-        horzLines: { color: pal.grid },
-      },
-      crosshair: {
-        mode: CrosshairMode.Normal,
-        vertLine: {
-          color: pal.crosshair,
-          style: LineStyle.Dashed,
-          labelBackgroundColor: pal.crosshairLabel,
-        },
-        horzLine: {
-          color: pal.crosshair,
-          style: LineStyle.Dashed,
-          labelBackgroundColor: pal.crosshairLabel,
-        },
-      },
-      rightPriceScale: {
-        borderColor: pal.border,
-        scaleMargins: { top: 0.08, bottom: 0.2 },
-      },
-      timeScale: {
-        borderColor: pal.border,
-        timeVisible: true,
-        secondsVisible: false,
-        rightOffset: 6,
-        minBarSpacing: 1.5,
-      },
-    });
-
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: pal.up,
-      downColor: pal.down,
-      borderVisible: false,
-      wickUpColor: pal.up,
-      wickDownColor: pal.down,
-      priceFormat: {
-        type: 'price',
-        precision: symbolRef.current.decimals,
-        minMove: symbolRef.current.minMove,
-      },
-    });
-
-    const volumeSeries = chart.addSeries(HistogramSeries, {
-      priceFormat: { type: 'volume' },
-      priceScaleId: 'volume',
-      lastValueVisible: false,
-      priceLineVisible: false,
-    });
-    chart.priceScale('volume').applyOptions({
-      scaleMargins: { top: 0.82, bottom: 0 },
-    });
-
-    const ema20Series = chart.addSeries(LineSeries, {
-      color: pal.ema20,
-      lineWidth: 2,
-      priceLineVisible: false,
-      lastValueVisible: false,
-      crosshairMarkerVisible: false,
-    });
-    const ema50Series = chart.addSeries(LineSeries, {
-      color: pal.ema50,
-      lineWidth: 2,
-      priceLineVisible: false,
-      lastValueVisible: false,
-      crosshairMarkerVisible: false,
-    });
-    const sma200Series = chart.addSeries(LineSeries, {
-      color: pal.sma200,
-      lineWidth: 2,
-      priceLineVisible: false,
-      lastValueVisible: false,
-      crosshairMarkerVisible: false,
-    });
-    const bbUpperSeries = chart.addSeries(LineSeries, {
-      color: pal.bbLine,
-      lineWidth: 1,
-      priceLineVisible: false,
-      lastValueVisible: false,
-      crosshairMarkerVisible: false,
-    });
-    const bbMiddleSeries = chart.addSeries(LineSeries, {
-      color: pal.bbMid,
-      lineWidth: 1,
-      lineStyle: LineStyle.Dashed,
-      priceLineVisible: false,
-      lastValueVisible: false,
-      crosshairMarkerVisible: false,
-    });
-    const bbLowerSeries = chart.addSeries(LineSeries, {
-      color: pal.bbLine,
-      lineWidth: 1,
-      priceLineVisible: false,
-      lastValueVisible: false,
-      crosshairMarkerVisible: false,
-    });
-
-    chartRef.current = chart;
-    candleSeriesRef.current = candleSeries;
-    volumeSeriesRef.current = volumeSeries;
-    ema20SeriesRef.current = ema20Series;
-    ema50SeriesRef.current = ema50Series;
-    sma200SeriesRef.current = sma200Series;
-    bbUpperSeriesRef.current = bbUpperSeries;
-    bbMiddleSeriesRef.current = bbMiddleSeries;
-    bbLowerSeriesRef.current = bbLowerSeries;
-
-    const handleCrosshairMove = (param: MouseEventParams<Time>) => {
-      if (!param.point || !param.time || param.point.x < 0 || param.point.y < 0) {
-        hoveringRef.current = false;
-        const last = candlesRef.current[candlesRef.current.length - 1] ?? null;
-        setDisplayCandle(last);
-        return;
-      }
-      const timeSec = Number(param.time);
-      const match = candlesRef.current.find((c) => c.time === timeSec);
-      if (match) {
-        hoveringRef.current = true;
-        setDisplayCandle(match);
-      }
-    };
-
-    const handleLogicalRange = (range: LogicalRange | null) => {
-      if (!range || candlesRef.current.length < 20) return;
-      if (range.from < 20) {
-        void loadOlderCandles();
-      }
-    };
-
-    chart.subscribeCrosshairMove(handleCrosshairMove);
-    chart.timeScale().subscribeVisibleLogicalRangeChange(handleLogicalRange);
-
-    const resizeObserver = new ResizeObserver((entries) => {
-      const rect = entries[0]?.contentRect;
-      if (!rect || rect.width <= 0 || rect.height <= 0) return;
-      chart.applyOptions({
-        width: Math.floor(rect.width),
-        height: Math.floor(rect.height),
-      });
-    });
-    resizeObserver.observe(container);
-
-    return () => {
-      resizeObserver.disconnect();
-      chart.unsubscribeCrosshairMove(handleCrosshairMove);
-      chart.timeScale().unsubscribeVisibleLogicalRangeChange(handleLogicalRange);
-      chart.remove();
-      chartRef.current = null;
-      candleSeriesRef.current = null;
-      volumeSeriesRef.current = null;
-      ema20SeriesRef.current = null;
-      ema50SeriesRef.current = null;
-      sma200SeriesRef.current = null;
-      bbUpperSeriesRef.current = null;
-      bbMiddleSeriesRef.current = null;
-      bbLowerSeriesRef.current = null;
-    };
-  }, [loadOlderCandles]);
-
-  // Apply theme updates cleanly to existing chart & series.
   useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart) return;
-    chart.applyOptions({
-      layout: {
-        background: { type: ColorType.Solid, color: palette.background },
-        textColor: palette.text,
-      },
-      grid: {
-        vertLines: { color: palette.grid },
-        horzLines: { color: palette.grid },
-      },
-      crosshair: {
-        vertLine: { color: palette.crosshair, labelBackgroundColor: palette.crosshairLabel },
-        horzLine: { color: palette.crosshair, labelBackgroundColor: palette.crosshairLabel },
-      },
-      rightPriceScale: { borderColor: palette.border },
-      timeScale: { borderColor: palette.border },
-    });
-    candleSeriesRef.current?.applyOptions({
-      upColor: palette.up,
-      downColor: palette.down,
-      wickUpColor: palette.up,
-      wickDownColor: palette.down,
-    });
-    ema20SeriesRef.current?.applyOptions({ color: palette.ema20 });
-    ema50SeriesRef.current?.applyOptions({ color: palette.ema50 });
-    sma200SeriesRef.current?.applyOptions({ color: palette.sma200 });
-    bbUpperSeriesRef.current?.applyOptions({ color: palette.bbLine });
-    bbMiddleSeriesRef.current?.applyOptions({ color: palette.bbMid });
-    bbLowerSeriesRef.current?.applyOptions({ color: palette.bbLine });
+    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
 
-    if (candlesRef.current.length > 0 && indicatorsRef.current.volume) {
-      volumeSeriesRef.current?.setData(
-        candlesRef.current.map((c) => ({
-          time: c.time,
-          value: c.volume,
-          color: c.close >= c.open ? palette.volUp : palette.volDown,
-        }))
-      );
-    }
-  }, [palette]);
-
-  // Update indicator overlays when toggled.
-  useEffect(() => {
-    if (candlesRef.current.length > 0) {
-      syncIndicators(candlesRef.current);
-    }
-  }, [indicators, syncIndicators]);
-
-  // Fetch initial candles and subscribe to live WebSocket updates for the active symbol + timeframe.
+  // Watchlist quotes: REST snapshot refreshed periodically; live candles refine it.
   useEffect(() => {
     const controller = new AbortController();
-    let cancelled = false;
-    noMoreOlderRef.current = false;
-    hoveringRef.current = false;
-
-    setLoading(true);
-    setError(null);
-    setStreamStatus('connecting');
-
-    candleSeriesRef.current?.applyOptions({
-      priceFormat: {
-        type: 'price',
-        precision: symbol.decimals,
-        minMove: symbol.minMove,
-      },
-    });
-
-    const loadInitial = async () => {
-      try {
-        const data = await fetchCandles(symbol, timeframe, { signal: controller.signal });
-        if (cancelled) return;
-        if (data.length === 0) {
-          throw new Error(`No candles returned for ${symbol.label} (${timeframe}).`);
-        }
-
-        candlesRef.current = data;
-        setHasCandles(true);
-        candleSeriesRef.current?.setData(data);
-        syncIndicators(data);
-        setDisplayCandle(data[data.length - 1]);
-
-        const chart = chartRef.current;
-        if (chart) {
-          const spanMs = pendingRangeRef.current;
-          pendingRangeRef.current = null;
-          if (spanMs !== null) {
-            const lastTime = data[data.length - 1].time;
-            const fromTime = (lastTime - Math.floor(spanMs / 1000)) as Time;
-            chart.timeScale().setVisibleRange({
-              from: fromTime,
-              to: lastTime as Time,
-            });
-          } else {
-            const visibleCount = Math.min(data.length, 140);
-            chart.timeScale().setVisibleLogicalRange({
-              from: Math.max(0, data.length - visibleCount),
-              to: data.length + 4,
-            });
-          }
-          chart.timeScale().applyOptions({
-            timeVisible: timeframe !== '1d',
-          });
-        }
-      } catch (err) {
-        if (cancelled || (err instanceof DOMException && err.name === 'AbortError')) return;
-        setError(err instanceof Error ? err.message : 'Unable to load market data.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    void loadInitial();
-
-    const unsubscribe = subscribeLiveCandle(
-      symbol,
-      timeframe,
-      (live) => {
-        if (cancelled || candlesRef.current.length === 0) return;
-
-        const current = candlesRef.current;
-        const last = current[current.length - 1];
-        if (live.time < last.time) return;
-
-        if (live.time === last.time) {
-          current[current.length - 1] = live;
-        } else {
-          current.push(live);
-        }
-
-        candleSeriesRef.current?.update(live);
-        const pal = getThemePalette(themeRef.current);
-        if (indicatorsRef.current.volume && volumeSeriesRef.current) {
-          volumeSeriesRef.current.update({
-            time: live.time,
-            value: live.volume,
-            color: live.close >= live.open ? pal.volUp : pal.volDown,
-          });
-        }
-        // Keep indicator tails fresh on live updates.
-        if (
-          indicatorsRef.current.ema20 ||
-          indicatorsRef.current.ema50 ||
-          indicatorsRef.current.sma200 ||
-          indicatorsRef.current.bb
-        ) {
-          syncIndicators(current);
-        }
-
-        if (!hoveringRef.current) {
-          setDisplayCandle(live);
-        }
-        setQuotes((prev) => {
-          const existing = prev[symbol.coin];
-          if (!existing) return prev;
-          const changePct =
-            existing.prevDayPrice > 0
-              ? ((live.close - existing.prevDayPrice) / existing.prevDayPrice) * 100
-              : existing.changePct;
-          return {
-            ...prev,
-            [symbol.coin]: {
-              ...existing,
-              price: live.close,
-              changePct,
-            },
-          };
+    const load = () => {
+      fetchWatchlistQuotes(controller.signal)
+        .then((snapshot) => {
+          if (controller.signal.aborted) return;
+          setQuotes((prev) => ({ ...prev, ...snapshot }));
+        })
+        .catch(() => {
+          // Quotes are best-effort; charts still work without them.
         });
-      },
-      (status) => {
-        if (!cancelled) setStreamStatus(status);
-      }
-    );
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-      unsubscribe();
     };
-  }, [symbol, timeframe, reloadNonce, syncIndicators]);
-
-  // Periodically refresh watchlist quotes.
-  useEffect(() => {
-    const controller = new AbortController();
-    let mounted = true;
-
-    const loadQuotes = async () => {
-      try {
-        const next = await fetchWatchlistQuotes(controller.signal);
-        if (mounted && Object.keys(next).length > 0) {
-          setQuotes(next);
-        }
-      } catch {
-        // Keep last known quotes on transient error.
-      }
-    };
-
-    void loadQuotes();
-    const timer = window.setInterval(loadQuotes, 15_000);
+    load();
+    const timer = window.setInterval(load, 30_000);
     return () => {
-      mounted = false;
       controller.abort();
       window.clearInterval(timer);
     };
   }, []);
 
-  const toggleIndicator = (key: keyof IndicatorState) => {
-    setIndicators((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  const handleSelectSymbol = (id: string) => {
-    setSymbolId(id);
-    setMobileWatchlistOpen(false);
-  };
-
-  const handleRangePreset = (spanMs: number | null, suggestedTf: ChartTimeframe) => {
-    if (timeframe !== suggestedTf) {
-      pendingRangeRef.current = spanMs;
-      setTimeframe(suggestedTf);
-      return;
-    }
-    const chart = chartRef.current;
-    const data = candlesRef.current;
-    if (!chart || data.length === 0) return;
-    if (spanMs === null) {
-      chart.timeScale().fitContent();
-      return;
-    }
-    const lastTime = data[data.length - 1].time;
-    const fromTime = (lastTime - Math.floor(spanMs / 1000)) as Time;
-    chart.timeScale().setVisibleRange({ from: fromTime, to: lastTime as Time });
-  };
-
-  const handleResetView = () => {
-    const chart = chartRef.current;
-    const data = candlesRef.current;
-    if (!chart || data.length === 0) return;
-    const visibleCount = Math.min(data.length, 140);
-    chart.timeScale().setVisibleLogicalRange({
-      from: Math.max(0, data.length - visibleCount),
-      to: data.length + 4,
+  // ---------------------------------------------------------------------------
+  // Workspace mutations
+  // ---------------------------------------------------------------------------
+  const updateActivePane = useCallback((updater: (pane: ChartPaneConfig) => ChartPaneConfig) => {
+    setWorkspace((prev) => {
+      const index = Math.min(Math.max(0, prev.activePaneIndex), prev.panes.length - 1);
+      const pane = prev.panes[index];
+      if (!pane) return prev;
+      const nextPane = updater(pane);
+      if (nextPane === pane) return prev;
+      return {
+        ...prev,
+        panes: prev.panes.map((item, i) => (i === index ? nextPane : item)),
+      };
     });
-    chart.priceScale('right').applyOptions({ autoScale: true });
-  };
+  }, []);
 
-  const handleToggleFullscreen = async () => {
-    const el = rootRef.current;
-    if (!el) return;
+  const handleSelectSymbol = useCallback((id: string) => {
+    const symbolId = getMarketSymbol(id).id;
+    setRangeRequest(null);
+    setWorkspace((prev) => {
+      const index = Math.min(Math.max(0, prev.activePaneIndex), prev.panes.length - 1);
+      const pane = prev.panes[index];
+      if (!pane || pane.symbolId === symbolId) return prev;
+      return {
+        ...prev,
+        panes: prev.panes.map((item, i) =>
+          i === index
+            ? {
+                ...item,
+                symbolId,
+                compareSymbolId: item.compareSymbolId === symbolId ? null : item.compareSymbolId,
+              }
+            : item
+        ),
+      };
+    });
+    setMobilePanelOpen(false);
+  }, []);
+
+  const handleSelectTimeframe = useCallback(
+    (tf: ChartTimeframe) => {
+      const nextTf = getTimeframeOption(tf).id;
+      setRangeRequest(null);
+      setSyncRange(null);
+      updateActivePane((pane) => (pane.timeframe === nextTf ? pane : { ...pane, timeframe: nextTf }));
+    },
+    [updateActivePane]
+  );
+
+  const handleSelectChartType = useCallback(
+    (type: ChartType) => {
+      updateActivePane((pane) => (pane.chartType === type ? pane : { ...pane, chartType: type }));
+    },
+    [updateActivePane]
+  );
+
+  const handleSetCompare = useCallback(
+    (symbolId: string | null) => {
+      const normalized = symbolId ? getMarketSymbol(symbolId).id : null;
+      updateActivePane((pane) =>
+        pane.compareSymbolId === normalized ? pane : { ...pane, compareSymbolId: normalized }
+      );
+    },
+    [updateActivePane]
+  );
+
+  const handleLayoutChange = useCallback((layout: ChartLayout) => {
+    setWorkspace((prev) => {
+      if (prev.layout === layout) return prev;
+      const needed = requiredPaneCount(layout);
+      const panes = [...prev.panes];
+      const activeIndex = Math.min(Math.max(0, prev.activePaneIndex), panes.length - 1);
+      while (panes.length < needed) {
+        const source = panes[activeIndex] ?? panes[panes.length - 1] ?? EMPTY_PANES[0];
+        panes.push({
+          ...(source ?? {
+            id: createPaneId(),
+            symbolId: 'XAUUSD',
+            timeframe: '15m',
+            chartType: 'candles',
+            compareSymbolId: null,
+          }),
+          id: createPaneId(),
+          compareSymbolId: null,
+        });
+      }
+      if (panes.length > needed) panes.length = needed;
+      return {
+        ...prev,
+        layout,
+        panes,
+        activePaneIndex: Math.min(activeIndex, panes.length - 1),
+      };
+    });
+  }, []);
+
+  const handleTimezoneChange = useCallback((timezone: TimezoneId) => {
+    setWorkspace((prev) => ({ ...prev, settings: { ...prev.settings, timezone } }));
+  }, []);
+
+  const handleSettingsChange = useCallback((patch: Partial<ChartSettings>) => {
+    setWorkspace((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
+  }, []);
+
+  const handleToggleIndicator = useCallback((id: IndicatorId) => {
+    setWorkspace((prev) => {
+      const current = prev.indicators[id];
+      return {
+        ...prev,
+        indicators: {
+          ...prev.indicators,
+          [id]: { ...current, enabled: !current.enabled },
+        },
+      };
+    });
+  }, []);
+
+  const handleSetIndicatorEnabled = useCallback((id: IndicatorId, enabled: boolean) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      indicators: {
+        ...prev.indicators,
+        [id]: { ...prev.indicators[id], enabled },
+      },
+    }));
+  }, []);
+
+  const handleUpdateIndicatorParams = useCallback((id: IndicatorId, params: Record<string, number>) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      indicators: {
+        ...prev.indicators,
+        [id]: { ...prev.indicators[id], params },
+      },
+    }));
+  }, []);
+
+  const handleToggleRightPanel = useCallback(() => {
+    if (isDesktop) {
+      setWorkspace((prev) => ({ ...prev, watchlistOpen: !prev.watchlistOpen }));
+    } else {
+      setMobilePanelOpen((open) => !open);
+    }
+  }, [isDesktop]);
+
+  const handleCloseRightPanel = useCallback(() => {
+    if (isDesktop) {
+      setWorkspace((prev) => ({ ...prev, watchlistOpen: false }));
+    } else {
+      setMobilePanelOpen(false);
+    }
+  }, [isDesktop]);
+
+  const handleRightTabChange = useCallback((tab: RightPanelTab) => {
+    setWorkspace((prev) => ({ ...prev, rightTab: tab, watchlistOpen: true }));
+  }, []);
+
+  const handleToggleFavorite = useCallback((id: string) => {
+    setWorkspace((prev) => {
+      const exists = prev.favorites.includes(id);
+      return {
+        ...prev,
+        favorites: exists ? prev.favorites.filter((item) => item !== id) : [...prev.favorites, id],
+      };
+    });
+  }, []);
+
+  const handleNoteChange = useCallback((symbolId: string, value: string) => {
+    setNotes((prev) => ({ ...prev, [symbolId]: value }));
+  }, []);
+
+  // ---------------------------------------------------------------------------
+  // Drawings: immutable maps + per-symbol/timeframe undo stacks
+  // ---------------------------------------------------------------------------
+  const commitDrawings = useCallback((key: string, updater: (current: Drawing[]) => Drawing[]) => {
+    const current = drawingsMapRef.current[key] ?? EMPTY_DRAWINGS;
+    const next = updater(current);
+    if (next === current) return;
+    if (next.length === current.length && next.every((item, i) => item === current[i])) return;
+    const history = historyRef.current[key] ?? { undo: [], redo: [] };
+    historyRef.current[key] = history;
+    history.undo.push(current);
+    if (history.undo.length > 60) history.undo.shift();
+    history.redo = [];
+    const nextMap = { ...drawingsMapRef.current };
+    if (next.length === 0) delete nextMap[key];
+    else nextMap[key] = next;
+    drawingsMapRef.current = nextMap;
+    setDrawingsMap(nextMap);
+    setHistoryTick((tick) => tick + 1);
+  }, []);
+
+  const handleActivatePane = useCallback((paneId: string) => {
+    setWorkspace((prev) => {
+      const index = prev.panes.findIndex((pane) => pane.id === paneId);
+      if (index < 0 || index === prev.activePaneIndex) return prev;
+      return { ...prev, activePaneIndex: index };
+    });
+  }, []);
+
+  const keyForPane = useCallback((paneId: string): string | null => {
+    const pane = workspaceRef.current.panes.find((item) => item.id === paneId);
+    return pane ? `${pane.symbolId}:${pane.timeframe}` : null;
+  }, []);
+
+  const handleSelectDrawing = useCallback(
+    (paneId: string, drawingId: string | null) => {
+      if (drawingId === null) {
+        setSelection(null);
+        return;
+      }
+      const key = keyForPane(paneId);
+      if (!key) return;
+      setSelection({ key, id: drawingId });
+    },
+    [keyForPane]
+  );
+
+  const handleCreateDrawing = useCallback(
+    (paneId: string, drawing: Drawing) => {
+      const key = keyForPane(paneId);
+      if (!key) return;
+      commitDrawings(key, (current) => [...current, drawing]);
+      setSelection({ key, id: drawing.id });
+    },
+    [commitDrawings, keyForPane]
+  );
+
+  const handleUpdateDrawing = useCallback(
+    (paneId: string, drawingId: string, patch: Partial<Drawing>) => {
+      const key = keyForPane(paneId);
+      if (!key) return;
+      commitDrawings(key, (current) => {
+        let changed = false;
+        const next = current.map((drawing) => {
+          if (drawing.id !== drawingId) return drawing;
+          changed = true;
+          return {
+            ...drawing,
+            ...patch,
+            id: drawing.id,
+            createdAt: drawing.createdAt,
+            points: patch.points ? patch.points.map((point) => ({ ...point })) : drawing.points,
+          };
+        });
+        return changed ? next : current;
+      });
+    },
+    [commitDrawings, keyForPane]
+  );
+
+  const handleUndo = useCallback(() => {
+    const key = activeKeyRef.current;
+    const history = historyRef.current[key];
+    if (!history || history.undo.length === 0) return;
+    const current = drawingsMapRef.current[key] ?? EMPTY_DRAWINGS;
+    const previous = history.undo.pop() as Drawing[];
+    history.redo.push(current);
+    const nextMap = { ...drawingsMapRef.current };
+    if (previous.length === 0) delete nextMap[key];
+    else nextMap[key] = previous;
+    drawingsMapRef.current = nextMap;
+    setDrawingsMap(nextMap);
+    setHistoryTick((tick) => tick + 1);
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    const key = activeKeyRef.current;
+    const history = historyRef.current[key];
+    if (!history || history.redo.length === 0) return;
+    const current = drawingsMapRef.current[key] ?? EMPTY_DRAWINGS;
+    const next = history.redo.pop() as Drawing[];
+    history.undo.push(current);
+    const nextMap = { ...drawingsMapRef.current };
+    if (next.length === 0) delete nextMap[key];
+    else nextMap[key] = next;
+    drawingsMapRef.current = nextMap;
+    setDrawingsMap(nextMap);
+    setHistoryTick((tick) => tick + 1);
+  }, []);
+
+  const handleDeleteSelected = useCallback(() => {
+    const selected = selectionRef.current;
+    if (!selected) return;
+    commitDrawings(selected.key, (current) => {
+      if (!current.some((drawing) => drawing.id === selected.id)) return current;
+      return current.filter((drawing) => drawing.id !== selected.id);
+    });
+    setSelection(null);
+  }, [commitDrawings]);
+
+  const handleClearAll = useCallback(() => {
+    const key = activeKeyRef.current;
+    commitDrawings(key, (current) => (current.length === 0 ? current : []));
+    setSelection(null);
+  }, [commitDrawings]);
+
+  // ---------------------------------------------------------------------------
+  // Chart callbacks
+  // ---------------------------------------------------------------------------
+  const handleRangeRequestHandled = useCallback((requestId: number) => {
+    setRangeRequest((current) => (current && current.id === requestId ? null : current));
+  }, []);
+
+  const handlePaneState = useCallback((paneId: string, state: PaneRuntimeState) => {
+    setPaneStates((prev) => {
+      if (sameRuntimeState(prev[paneId], state)) return prev;
+      return { ...prev, [paneId]: state };
+    });
+  }, []);
+
+  const handleCrosshairSync = useCallback(
+    (paneId: string, time: number | null, _candle: OhlcCandle | null) => {
+      if (time === null) {
+        setSyncCrosshair((prev) => (prev ? null : prev));
+        return;
+      }
+      setSyncCrosshair((prev) =>
+        prev && prev.time === time && prev.source === paneId ? prev : { time, source: paneId }
+      );
+    },
+    []
+  );
+
+  const handleVisibleRangeSync = useCallback(
+    (paneId: string, timeframe: ChartTimeframe, range: LogicalRangeLike) => {
+      setSyncRange((prev) => {
+        if (
+          prev &&
+          prev.source === paneId &&
+          prev.timeframe === timeframe &&
+          rangeEquals(prev.range, range)
+        ) {
+          return prev;
+        }
+        return { range, source: paneId, timeframe };
+      });
+    },
+    []
+  );
+
+  const handlePrice = useCallback(
+    (symbolId: string, price: number, _time: number) => {
+      const symbol = getMarketSymbol(symbolId);
+      setQuotes((prev) => {
+        const current = prev[symbol.coin];
+        if (current && current.price === price) return prev;
+        const prevDay = current?.prevDayPrice ?? price;
+        return {
+          ...prev,
+          [symbol.coin]: {
+            coin: symbol.coin,
+            price,
+            prevDayPrice: prevDay,
+            changePct: prevDay > 0 ? ((price - prevDay) / prevDay) * 100 : current?.changePct ?? null,
+            dayVolume: current?.dayVolume ?? 0,
+          },
+        };
+      });
+
+      const triggered: PriceAlert[] = [];
+      const now = Date.now();
+      const nextAlerts = alertsRef.current.map((alert) => {
+        if (alert.triggeredAt || alert.symbolId !== symbolId) return alert;
+        const hit = alert.direction === 'above' ? price >= alert.price : price <= alert.price;
+        if (!hit) return alert;
+        const updated: PriceAlert = { ...alert, triggeredAt: now };
+        triggered.push(updated);
+        return updated;
+      });
+      if (triggered.length > 0) {
+        alertsRef.current = nextAlerts;
+        setAlerts(nextAlerts);
+        for (const alert of triggered) {
+          pushToast(
+            `${symbol.label} crossed ${alert.direction} ${formatChartPrice(alert.price, symbol.decimals)}${
+              alert.note ? ` · ${alert.note}` : ''
+            }`,
+            'success'
+          );
+        }
+      }
+    },
+    [pushToast]
+  );
+
+  const handleSelectRange = useCallback((preset: RangePreset) => {
+    const current = workspaceRef.current;
+    const index = Math.min(Math.max(0, current.activePaneIndex), current.panes.length - 1);
+    const pane = current.panes[index];
+    if (!pane) return;
+    const spanMs = getRangeSpanMs(preset);
+    let nextTf = pane.timeframe;
+    if (spanMs !== null) {
+      const bars = spanMs / getTimeframeOption(pane.timeframe).ms;
+      if (bars > 1500) nextTf = preset.suggestedTf;
+    }
+    if (nextTf !== pane.timeframe) {
+      setWorkspace((prev) => ({
+        ...prev,
+        panes: prev.panes.map((item, i) => (i === index ? { ...item, timeframe: nextTf } : item)),
+      }));
+    }
+    rangeRequestIdRef.current += 1;
+    setRangeRequest({
+      id: rangeRequestIdRef.current,
+      key: `${pane.symbolId}:${nextTf}`,
+      spanMs,
+      exitReplay: true,
+    });
+  }, []);
+
+  // Alerts
+  const handleCreateAlert = useCallback(
+    (input: { price: number; direction: PriceAlert['direction']; note: string }) => {
+      const current = workspaceRef.current;
+      const index = Math.min(Math.max(0, current.activePaneIndex), current.panes.length - 1);
+      const pane = current.panes[index];
+      if (!pane) return;
+      const symbol = getMarketSymbol(pane.symbolId);
+      const alert: PriceAlert = {
+        id: `al_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+        symbolId: symbol.id,
+        price: input.price,
+        direction: input.direction,
+        note: input.note,
+        createdAt: Date.now(),
+        triggeredAt: null,
+      };
+      const next = [...alertsRef.current, alert];
+      alertsRef.current = next;
+      setAlerts(next);
+      setModal(null);
+      pushToast(
+        `Alert set: ${symbol.label} ${alert.direction} ${formatChartPrice(alert.price, symbol.decimals)}`,
+        'success'
+      );
+    },
+    [pushToast]
+  );
+
+  const handleRemoveAlert = useCallback((id: string) => {
+    const next = alertsRef.current.filter((alert) => alert.id !== id);
+    alertsRef.current = next;
+    setAlerts(next);
+  }, []);
+
+  // ---------------------------------------------------------------------------
+  // Imperative chart controls
+  // ---------------------------------------------------------------------------
+  const getActiveHandle = useCallback((): ChartPaneHandle | null => {
+    const id = activePaneIdRef.current;
+    return id ? paneRefs.current[id] ?? null : null;
+  }, []);
+
+  const handleReplayToggle = useCallback(() => {
+    const handle = getActiveHandle();
+    const paneId = activePaneIdRef.current;
+    if (!handle || !paneId) return;
+    if (paneStatesRef.current[paneId]?.replayActive) handle.stopReplay();
+    else handle.startReplay();
+  }, [getActiveHandle]);
+
+  const handleRefresh = useCallback(() => {
+    setRangeRequest(null);
+    setSyncCrosshair(null);
+    setSyncRange(null);
+    setRefreshNonce((nonce) => nonce + 1);
+  }, []);
+
+  const handleToggleFullscreen = useCallback(() => {
     try {
-      if (!document.fullscreenElement) {
-        await el.requestFullscreen();
+      if (document.fullscreenElement) {
+        const result = document.exitFullscreen?.();
+        if (result && typeof result.catch === 'function') void result.catch(() => {});
       } else {
-        await document.exitFullscreen();
+        const result = rootRef.current?.requestFullscreen?.();
+        if (result && typeof result.catch === 'function') void result.catch(() => {});
       }
     } catch {
-      // Fullscreen may be unavailable in some browsers.
+      // Fullscreen may be blocked by the browser.
     }
-  };
+  }, []);
 
-  const filteredSymbols = useMemo(() => {
-    const q = watchlistQuery.trim().toLowerCase();
-    if (!q) return MARKET_SYMBOLS;
-    return MARKET_SYMBOLS.filter(
-      (s) =>
-        s.label.toLowerCase().includes(q) ||
-        s.name.toLowerCase().includes(q) ||
-        s.category.toLowerCase().includes(q)
-    );
-  }, [watchlistQuery]);
+  const handleScreenshot = useCallback(() => {
+    const handle = getActiveHandle();
+    const canvas = handle?.screenshot() ?? null;
+    if (!canvas) {
+      pushToast('Unable to capture the chart screenshot.', 'warning');
+      return;
+    }
+    const pane = activePaneConfig;
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        pushToast('Unable to save the screenshot.', 'warning');
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${pane?.symbolId ?? 'chart'}_${pane?.timeframe ?? ''}_${new Date()
+        .toISOString()
+        .replace(/[:.]/g, '-')}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      pushToast('Chart screenshot saved.', 'success');
+    }, 'image/png');
+  }, [activePaneConfig, getActiveHandle, pushToast]);
 
-  const activeQuote = quotes[symbol.coin];
-  const changeValue = displayCandle ? displayCandle.close - displayCandle.open : null;
-  const changePct =
-    displayCandle && displayCandle.open > 0
-      ? ((displayCandle.close - displayCandle.open) / displayCandle.open) * 100
-      : null;
-  const isUp = (changeValue ?? 0) >= 0;
+  // Keyboard shortcuts.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (modal) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
+      const key = event.key.toLowerCase();
 
-  const statusMeta =
-    streamStatus === 'live'
-      ? { label: 'Live', color: 'var(--profit)' }
-      : streamStatus === 'connecting' || streamStatus === 'reconnecting'
-        ? { label: streamStatus === 'connecting' ? 'Connecting' : 'Reconnecting', color: 'var(--caution)' }
-        : { label: 'Delayed', color: 'var(--text-muted)' };
+      if (event.altKey && !event.ctrlKey && !event.metaKey && key === 'g') {
+        event.preventDefault();
+        handleReplayToggle();
+        return;
+      }
+      if (event.altKey && !event.ctrlKey && !event.metaKey && key === 'r') {
+        event.preventDefault();
+        getActiveHandle()?.resetView();
+        return;
+      }
+      if (event.altKey && event.shiftKey && event.key === 'ArrowRight') {
+        event.preventDefault();
+        getActiveHandle()?.jumpToLatest();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && key === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && key === 'y') {
+        event.preventDefault();
+        handleRedo();
+        return;
+      }
+      if (event.key === 'Escape') {
+        if (activeToolRef.current !== 'cursor') setActiveTool('cursor');
+        setSelection(null);
+        const paneId = activePaneIdRef.current;
+        if (paneId && paneStatesRef.current[paneId]?.replayActive) getActiveHandle()?.stopReplay();
+        return;
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        if (selectionRef.current) {
+          event.preventDefault();
+          handleDeleteSelected();
+        }
+        return;
+      }
+      if (
+        (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey
+      ) {
+        const paneId = activePaneIdRef.current;
+        if (paneId && paneStatesRef.current[paneId]?.replayActive) {
+          event.preventDefault();
+          getActiveHandle()?.replayStep(event.key === 'ArrowLeft' ? -1 : 1);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modal, handleReplayToggle, getActiveHandle, handleRedo, handleUndo, handleDeleteSelected]);
 
-  const watchlistPanel = (
-    <div className="flex h-full flex-col">
-      <div
-        className="flex h-12 shrink-0 items-center justify-between border-b px-3"
-        style={{ borderColor: 'var(--border)' }}
-      >
-        <span className="text-xs font-semibold tracking-wide uppercase" style={{ color: 'var(--text-secondary)' }}>
-          Watchlist
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            setWatchlistOpen(false);
-            setMobileWatchlistOpen(false);
-          }}
-          aria-label="Close watchlist"
-          className="btn-press flex h-7 w-7 items-center justify-center rounded-lg"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+  // ---------------------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------------------
+  const layoutClass =
+    workspace.layout === '2v'
+      ? 'grid grid-cols-2 grid-rows-1'
+      : workspace.layout === '2h'
+        ? 'grid grid-cols-1 grid-rows-2'
+        : workspace.layout === '4'
+          ? 'grid grid-cols-2 grid-rows-2'
+          : 'grid grid-cols-1 grid-rows-1';
 
-      <div className="border-b p-2.5" style={{ borderColor: 'var(--border)' }}>
-        <label className="relative flex items-center">
-          <Search
-            className="pointer-events-none absolute left-2.5 h-3.5 w-3.5"
-            style={{ color: 'var(--text-muted)' }}
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            value={watchlistQuery}
-            onChange={(e) => setWatchlistQuery(e.target.value)}
-            placeholder="Filter symbols..."
-            className="h-8 w-full rounded-lg border pr-2.5 pl-8 text-xs outline-none"
-            style={{
-              backgroundColor: 'var(--bg-input)',
-              borderColor: 'var(--border)',
-              color: 'var(--text-primary)',
-            }}
-          />
-        </label>
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-        {MARKET_CATEGORIES.map((category) => {
-          const items = filteredSymbols.filter((s) => s.category === category);
-          if (items.length === 0) return null;
-          return (
-            <div key={category} className="mb-3 last:mb-0">
-              <div
-                className="px-2 pb-1 text-[10.5px] font-semibold tracking-wider uppercase"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                {category}
-              </div>
-              <div className="flex flex-col gap-0.5">
-                {items.map((item) => {
-                  const q = quotes[item.coin];
-                  const active = item.id === symbolId;
-                  const pct = q?.changePct ?? null;
-                  const pctUp = (pct ?? 0) >= 0;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleSelectSymbol(item.id)}
-                      className="flex w-full items-center justify-between rounded-lg border px-2 py-1.5 text-left transition-colors"
-                      style={{
-                        backgroundColor: active ? 'var(--highlight-soft)' : 'transparent',
-                        borderColor: active ? 'var(--highlight-border)' : 'transparent',
-                      }}
-                    >
-                      <div className="min-w-0 pr-2">
-                        <div
-                          className="truncate text-xs font-semibold"
-                          style={{ color: active ? 'var(--highlight)' : 'var(--text-primary)' }}
-                        >
-                          {item.label}
-                        </div>
-                        <div className="truncate text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-                          {item.name}
-                        </div>
-                      </div>
-                      <div className="shrink-0 text-right tabular-nums">
-                        <div className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>
-                          {formatChartPrice(q?.price, item.decimals)}
-                        </div>
-                        <div
-                          className="text-[10.5px] font-medium"
-                          style={{
-                            color: pct === null ? 'var(--text-muted)' : pctUp ? 'var(--profit)' : 'var(--loss)',
-                          }}
-                        >
-                          {pct === null ? '—' : `${pctUp ? '+' : ''}${pct.toFixed(2)}%`}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-        {filteredSymbols.length === 0 && (
-          <p className="px-2 py-6 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
-            No matching symbols.
-          </p>
-        )}
-      </div>
-    </div>
+  const rightPanel = (
+    <RightPanel
+      tab={workspace.rightTab}
+      onTabChange={handleRightTabChange}
+      activeSymbol={activeSymbol}
+      activeTimeframe={activePaneConfig?.timeframe ?? '15m'}
+      activeChartType={activePaneConfig?.chartType ?? 'candles'}
+      activePaneState={activePaneState}
+      activeDrawingCount={activeDrawings.length}
+      indicators={workspace.indicators}
+      quotes={quotes}
+      favorites={workspace.favorites}
+      alerts={alerts}
+      notes={notes}
+      onSelectSymbol={handleSelectSymbol}
+      onToggleFavorite={handleToggleFavorite}
+      onNewAlert={() => setModal('alert')}
+      onRemoveAlert={handleRemoveAlert}
+      onNoteChange={handleNoteChange}
+      onClose={handleCloseRightPanel}
+    />
   );
 
   return (
@@ -930,374 +898,176 @@ export function ChartsPage() {
       className="flex h-full min-h-0 w-full flex-col overflow-hidden"
       style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
     >
-      {/* Top toolbar */}
-      <header
-        className="flex h-12 shrink-0 items-center gap-2 overflow-x-auto border-b px-2.5 sm:px-3 no-scrollbar"
-        style={{ backgroundColor: 'var(--bg-app)', borderColor: 'var(--border)' }}
-      >
-        <Link
-          to="/app/dashboard"
-          aria-label="Back to dashboard"
-          className="btn-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border md:hidden"
-          style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+      <ChartTopBar
+        symbol={activeSymbol}
+        timeframe={activePaneConfig?.timeframe ?? '15m'}
+        chartType={activePaneConfig?.chartType ?? 'candles'}
+        compareSymbolId={activePaneConfig?.compareSymbolId ?? null}
+        indicators={workspace.indicators}
+        layout={workspace.layout}
+        quote={activeQuote}
+        alertCount={activeSymbolAlertCount}
+        isFullscreen={isFullscreen}
+        replayActive={replayActive}
+        rightPanelOpen={isDesktop ? workspace.watchlistOpen : mobilePanelOpen}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        palette={palette}
+        onSelectSymbol={handleSelectSymbol}
+        onSelectTimeframe={handleSelectTimeframe}
+        onSelectChartType={handleSelectChartType}
+        onToggleIndicator={handleToggleIndicator}
+        onOpenIndicators={() => setModal('indicators')}
+        onSetCompare={handleSetCompare}
+        onOpenAlerts={() => {
+          setWorkspace((prev) => ({ ...prev, rightTab: 'alerts' }));
+          if (isDesktop) setWorkspace((prev) => ({ ...prev, watchlistOpen: true }));
+          else setMobilePanelOpen(true);
+        }}
+        onOpenSettings={() => setModal('settings')}
+        onOpenShortcuts={() => setModal('shortcuts')}
+        onLayoutChange={handleLayoutChange}
+        onReplayToggle={handleReplayToggle}
+        onScreenshot={handleScreenshot}
+        onToggleFullscreen={handleToggleFullscreen}
+        onToggleRightPanel={handleToggleRightPanel}
+        onRefresh={handleRefresh}
+        onResetView={() => getActiveHandle()?.resetView()}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+      />
 
-        {/* Active symbol pill */}
-        <button
-          type="button"
-          onClick={() => {
-            if (window.innerWidth < 1024) {
-              setMobileWatchlistOpen(true);
-            } else {
-              setWatchlistOpen((prev) => !prev);
-            }
-          }}
-          className="btn-press inline-flex h-8 shrink-0 items-center gap-2 rounded-lg border px-2.5 text-xs font-semibold"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            borderColor: 'var(--border)',
-            color: 'var(--text-primary)',
-          }}
-          title="Switch symbol"
-        >
-          <span>{symbol.label}</span>
-          {activeQuote && (
-            <span
-              className="tabular-nums text-[11px] font-medium"
-              style={{
-                color:
-                  activeQuote.changePct === null
-                    ? 'var(--text-muted)'
-                    : activeQuote.changePct >= 0
-                      ? 'var(--profit)'
-                      : 'var(--loss)',
-              }}
-            >
-              {formatChartPrice(activeQuote.price, symbol.decimals)}
-            </span>
-          )}
-        </button>
-
-        <div className="h-5 w-px shrink-0" style={{ backgroundColor: 'var(--border)' }} />
-
-        {/* Timeframe buttons */}
-        <div className="flex shrink-0 items-center gap-0.5" role="tablist" aria-label="Timeframe">
-          {TIMEFRAME_OPTIONS.map((opt) => {
-            const active = opt.id === timeframe;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTimeframe(opt.id)}
-                className="btn-press h-7 rounded-md px-2 text-xs font-medium tabular-nums transition-colors"
-                style={{
-                  backgroundColor: active ? 'var(--highlight-soft)' : 'transparent',
-                  color: active ? 'var(--highlight)' : 'var(--text-secondary)',
-                  border: `1px solid ${active ? 'var(--highlight-border)' : 'transparent'}`,
-                }}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="h-5 w-px shrink-0" style={{ backgroundColor: 'var(--border)' }} />
-
-        {/* Indicator toggles */}
-        <div className="flex shrink-0 items-center gap-1" aria-label="Indicators">
-          {(
-            [
-              { key: 'volume', label: 'Vol', color: 'var(--text-primary)' },
-              { key: 'ema20', label: 'EMA 20', color: palette.ema20 },
-              { key: 'ema50', label: 'EMA 50', color: palette.ema50 },
-              { key: 'sma200', label: 'SMA 200', color: palette.sma200 },
-              { key: 'bb', label: 'BB', color: palette.bbLine },
-            ] as const
-          ).map((item) => {
-            const active = indicators[item.key];
-            return (
-              <button
-                key={item.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => toggleIndicator(item.key)}
-                className="btn-press inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium"
-                style={{
-                  backgroundColor: active ? 'var(--bg-elevated)' : 'transparent',
-                  borderColor: active ? 'var(--border-strong)' : 'var(--border)',
-                  color: active ? 'var(--text-primary)' : 'var(--text-muted)',
-                }}
-              >
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: active ? item.color : 'var(--text-muted)' }}
-                  aria-hidden="true"
-                />
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex-1" />
-
-        {/* Stream status badge */}
-        <span
-          className="hidden shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium sm:inline-flex"
-          style={{
-            borderColor: 'var(--border)',
-            color: 'var(--text-secondary)',
-            backgroundColor: 'var(--bg-surface)',
-          }}
-        >
-          <span
-            className="h-1.5 w-1.5 rounded-full"
-            style={{ backgroundColor: statusMeta.color }}
-            aria-hidden="true"
-          />
-          {statusMeta.label}
-        </span>
-
-        {/* Action icons */}
-        <button
-          type="button"
-          onClick={() => setReloadNonce((n) => n + 1)}
-          title="Refresh candles"
-          aria-label="Refresh candles"
-          className="btn-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
-          style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-        </button>
-
-        <button
-          type="button"
-          onClick={handleResetView}
-          title="Reset zoom and auto-scale"
-          aria-label="Reset zoom and auto-scale"
-          className="btn-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
-          style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={handleToggleFullscreen}
-          title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-          aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-          className="btn-press hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border sm:inline-flex"
-          style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
-        >
-          {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            if (window.innerWidth < 1024) {
-              setMobileWatchlistOpen((prev) => !prev);
-            } else {
-              setWatchlistOpen((prev) => !prev);
-            }
-          }}
-          title="Toggle watchlist"
-          aria-label="Toggle watchlist"
-          className="btn-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
-          style={{
-            borderColor: watchlistOpen ? 'var(--highlight-border)' : 'var(--border)',
-            color: watchlistOpen ? 'var(--highlight)' : 'var(--text-secondary)',
-            backgroundColor: watchlistOpen ? 'var(--highlight-soft)' : 'transparent',
-          }}
-        >
-          {watchlistOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
-        </button>
-      </header>
-
-      {/* Main content area: Chart + Watchlist */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        {/* Chart canvas wrapper */}
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-          <div ref={containerRef} className="h-full w-full" />
-
-          {/* OHLC Legend overlay */}
           <div
-            className="pointer-events-none absolute top-2.5 left-3 z-10 flex max-w-[calc(100%-6rem)] flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-lg px-2 py-1 text-xs"
-            style={{
-              backgroundColor:
-                resolvedTheme === 'dark' ? 'rgba(8, 8, 11, 0.72)' : 'rgba(252, 252, 253, 0.8)',
-              backdropFilter: 'blur(4px)',
-            }}
+            className={`${layoutClass} h-full min-h-0 w-full`}
+            style={{ gap: '1px', backgroundColor: 'var(--border)' }}
           >
-            <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-              {symbol.name}
-            </span>
-            <span style={{ color: 'var(--text-muted)' }}>·</span>
-            <span className="font-medium tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-              {timeframe}
-            </span>
-            {displayCandle && (
-              <div className="flex flex-wrap items-center gap-x-2 tabular-nums text-[11.5px]">
-                <span>
-                  <span style={{ color: 'var(--text-muted)' }}>O </span>
-                  <span style={{ color: isUp ? 'var(--profit)' : 'var(--loss)' }}>
-                    {formatChartPrice(displayCandle.open, symbol.decimals)}
-                  </span>
-                </span>
-                <span>
-                  <span style={{ color: 'var(--text-muted)' }}>H </span>
-                  <span style={{ color: isUp ? 'var(--profit)' : 'var(--loss)' }}>
-                    {formatChartPrice(displayCandle.high, symbol.decimals)}
-                  </span>
-                </span>
-                <span>
-                  <span style={{ color: 'var(--text-muted)' }}>L </span>
-                  <span style={{ color: isUp ? 'var(--profit)' : 'var(--loss)' }}>
-                    {formatChartPrice(displayCandle.low, symbol.decimals)}
-                  </span>
-                </span>
-                <span>
-                  <span style={{ color: 'var(--text-muted)' }}>C </span>
-                  <span style={{ color: isUp ? 'var(--profit)' : 'var(--loss)' }}>
-                    {formatChartPrice(displayCandle.close, symbol.decimals)}
-                  </span>
-                </span>
-                {changeValue !== null && changePct !== null && (
-                  <span style={{ color: isUp ? 'var(--profit)' : 'var(--loss)' }}>
-                    {isUp ? '+' : ''}
-                    {formatChartPrice(changeValue, symbol.decimals)} ({isUp ? '+' : ''}
-                    {changePct.toFixed(2)}%)
-                  </span>
-                )}
-                {indicators.volume && (
-                  <span style={{ color: 'var(--text-muted)' }}>
-                    Vol <span style={{ color: 'var(--text-secondary)' }}>{formatCompactVolume(displayCandle.volume)}</span>
-                  </span>
-                )}
-              </div>
-            )}
+            {workspace.panes.map((pane, index) => {
+              const paneSymbol = getMarketSymbol(pane.symbolId);
+              const paneKey = `${pane.symbolId}:${pane.timeframe}`;
+              return (
+                <div
+                  key={`${pane.id}:${refreshNonce}`}
+                  className="relative h-full min-h-0 min-w-0 overflow-hidden"
+                  style={{ backgroundColor: palette.background }}
+                >
+                  <ChartPane
+                    ref={(handle) => {
+                      if (handle) paneRefs.current[pane.id] = handle;
+                      else delete paneRefs.current[pane.id];
+                    }}
+                    pane={pane}
+                    active={index === workspace.activePaneIndex}
+                    symbol={paneSymbol}
+                    indicators={workspace.indicators}
+                    settings={workspace.settings}
+                    palette={palette}
+                    drawings={drawingsMap[paneKey] ?? EMPTY_DRAWINGS}
+                    selectedDrawingId={selection && selection.key === paneKey ? selection.id : null}
+                    activeTool={activeTool}
+                    magnet={workspace.magnet}
+                    drawingColor={workspace.drawingColor}
+                    alerts={alerts}
+                    rangeRequest={rangeRequest}
+                    syncCrosshair={syncCrosshair}
+                    syncRange={syncRange}
+                    onActivate={handleActivatePane}
+                    onSelectDrawing={handleSelectDrawing}
+                    onCreateDrawing={handleCreateDrawing}
+                    onUpdateDrawing={handleUpdateDrawing}
+                    onCrosshairSync={handleCrosshairSync}
+                    onVisibleRangeSync={handleVisibleRangeSync}
+                    onPrice={handlePrice}
+                    onRangeRequestHandled={handleRangeRequestHandled}
+                    onPaneState={handlePaneState}
+                  />
+                </div>
+              );
+            })}
           </div>
 
-          {loadingOlder && (
-            <div
-              className="pointer-events-none absolute top-2.5 right-20 z-10 rounded-md border px-2 py-0.5 text-[11px]"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border)',
-                color: 'var(--text-muted)',
-              }}
-            >
-              Loading history...
-            </div>
-          )}
-
-          {/* Initial loading overlay */}
-          {loading && !hasCandles && (
-            <div
-              className="absolute inset-0 z-20 flex items-center justify-center gap-2 text-sm"
-              style={{ backgroundColor: palette.background, color: 'var(--text-secondary)' }}
-            >
-              <span
-                className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-                aria-hidden="true"
-              />
-              <span>Loading {symbol.label} candles...</span>
-            </div>
-          )}
-
-          {/* Error banner (preserves candles if any are already rendered) */}
-          {error && (
-            <div
-              role="alert"
-              className="absolute inset-x-4 bottom-4 z-20 flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs sm:inset-x-auto sm:left-4 sm:max-w-md"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--loss)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <AlertTriangle className="h-4 w-4 shrink-0" style={{ color: 'var(--loss)' }} />
-                <span className="truncate">{error}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setReloadNonce((n) => n + 1)}
-                className="btn-press shrink-0 rounded-lg border px-2.5 py-1 text-xs font-medium"
-                style={{
-                  borderColor: 'var(--border-strong)',
-                  color: 'var(--highlight)',
-                }}
-              >
-                Retry
-              </button>
-            </div>
-          )}
+          <DrawingToolbar
+            activeTool={activeTool}
+            onToolChange={setActiveTool}
+            color={workspace.drawingColor}
+            onColorChange={(color) => setWorkspace((prev) => ({ ...prev, drawingColor: color }))}
+            magnet={workspace.magnet}
+            onMagnetToggle={() => setWorkspace((prev) => ({ ...prev, magnet: !prev.magnet }))}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            hasSelection={Boolean(activeSelectedId)}
+            onDeleteSelected={handleDeleteSelected}
+            onClearAll={handleClearAll}
+            palette={palette}
+          />
         </div>
 
-        {/* Desktop Watchlist rail */}
-        {watchlistOpen && (
+        {workspace.watchlistOpen && (
           <aside
-            aria-label="Market watchlist"
-            className="hidden h-full w-64 shrink-0 border-l lg:block"
-            style={{ backgroundColor: 'var(--bg-app)', borderColor: 'var(--border)' }}
+            aria-label="Market panel"
+            className="hidden h-full w-72 shrink-0 border-l lg:block"
+            style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-app)' }}
           >
-            {watchlistPanel}
+            {rightPanel}
           </aside>
         )}
 
-        {/* Mobile Watchlist drawer */}
-        {mobileWatchlistOpen && (
-          <div className="fixed inset-0 z-40 flex justify-end lg:hidden" role="dialog" aria-modal="true" aria-label="Watchlist">
+        {mobilePanelOpen && !isDesktop && (
+          <div
+            className="fixed inset-0 z-[70] flex justify-end lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Market panel"
+          >
             <div
               className="fixed inset-0 bg-black/55 backdrop-blur-xs"
-              onClick={() => setMobileWatchlistOpen(false)}
+              onClick={() => setMobilePanelOpen(false)}
               aria-hidden="true"
             />
             <aside
-              className="relative z-10 h-full w-72 max-w-[85vw] border-l"
+              className="relative z-10 h-full w-80 max-w-[88vw] border-l shadow-2xl"
               style={{ backgroundColor: 'var(--bg-app)', borderColor: 'var(--border)' }}
             >
-              {watchlistPanel}
+              {rightPanel}
             </aside>
           </div>
         )}
       </div>
 
-      {/* Bottom range & attribution bar */}
-      <footer
-        className="flex h-9 shrink-0 items-center justify-between gap-2 border-t px-3 text-[11px]"
-        style={{
-          backgroundColor: 'var(--bg-app)',
-          borderColor: 'var(--border)',
-          color: 'var(--text-muted)',
-        }}
-      >
-        <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar">
-          {RANGE_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => handleRangePreset(preset.spanMs, preset.suggestedTf)}
-              className="btn-press rounded px-2 py-0.5 font-medium transition-colors hover:opacity-100"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex shrink-0 items-center gap-3 tabular-nums">
-          <span className="hidden md:inline">
-            Data: Hyperliquid public API · Charts: TradingView Lightweight Charts (Apache-2.0)
-          </span>
-          <span style={{ color: 'var(--text-secondary)' }}>{clockText}</span>
-        </div>
-      </footer>
+      <RangeFooter
+        onSelectPreset={handleSelectRange}
+        timezone={workspace.settings.timezone}
+        onTimezoneChange={handleTimezoneChange}
+        activePaneState={activePaneState}
+      />
+
+      {modal === 'settings' && (
+        <SettingsModal
+          settings={workspace.settings}
+          onChange={handleSettingsChange}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal === 'indicators' && (
+        <IndicatorsModal
+          indicators={workspace.indicators}
+          onToggle={handleSetIndicatorEnabled}
+          onUpdateParams={handleUpdateIndicatorParams}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal === 'alert' && (
+        <AlertModal
+          symbol={activeSymbol}
+          currentPrice={activeQuote?.price ?? activePaneState?.lastCandle?.close ?? null}
+          onClose={() => setModal(null)}
+          onCreate={handleCreateAlert}
+        />
+      )}
+      {modal === 'shortcuts' && <ShortcutsModal onClose={() => setModal(null)} />}
     </section>
   );
 }
