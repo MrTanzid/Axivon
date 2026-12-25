@@ -45,6 +45,21 @@ import type {
 } from '../../chart/types';
 
 type MenuId = 'symbol' | 'type' | 'indicators' | 'compare' | 'layout' | null;
+type OpenMenuId = Exclude<MenuId, null>;
+
+const MENU_WIDTHS: Record<OpenMenuId, number> = {
+  symbol: 320,
+  type: 176,
+  indicators: 256,
+  compare: 224,
+  layout: 176,
+};
+
+interface MenuAnchor {
+  top: number;
+  left: number;
+  maxHeight: number;
+}
 
 export interface ChartTopBarProps {
   symbol: MarketSymbol;
@@ -165,25 +180,43 @@ export function ChartTopBar({
   onRedo,
 }: ChartTopBarProps) {
   const [openMenu, setOpenMenu] = useState<MenuId>(null);
+  const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
   const [search, setSearch] = useState('');
   const headerRef = useRef<HTMLElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!openMenu) return;
+    const close = () => {
+      setOpenMenu(null);
+      setMenuAnchor(null);
+    };
     const onDown = (event: PointerEvent) => {
       if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
-        setOpenMenu(null);
+        close();
       }
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenMenu(null);
+      if (event.key === 'Escape') close();
+    };
+    const onScroll = (event: Event) => {
+      const target = event.target instanceof Node ? event.target : null;
+      // Scrolling the open dropdown's own list must not dismiss it; scrolling
+      // the page or the horizontally scrollable top bar should.
+      if (target && headerRef.current && target !== headerRef.current && headerRef.current.contains(target)) {
+        return;
+      }
+      close();
     };
     window.addEventListener('pointerdown', onDown);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', onScroll, true);
     return () => {
       window.removeEventListener('pointerdown', onDown);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', onScroll, true);
     };
   }, [openMenu]);
 
@@ -215,7 +248,37 @@ export function ChartTopBar({
   const quoteUp = (quotePct ?? 0) >= 0;
   const enabledIndicatorCount = INDICATOR_CATALOG.filter((meta) => indicators[meta.id]?.enabled).length;
 
-  const toggleMenu = (menu: MenuId) => setOpenMenu((current) => (current === menu ? null : menu));
+  const closeMenu = () => {
+    setOpenMenu(null);
+    setMenuAnchor(null);
+  };
+
+  // Menus are position: fixed so the header's horizontal scroll container cannot
+  // clip them (overflow-x: auto also clips vertical overflow). Keep them inside
+  // the viewport and sized to the space left below the trigger.
+  const toggleMenu = (menu: OpenMenuId, trigger: HTMLElement) => {
+    if (openMenu === menu) {
+      closeMenu();
+      return;
+    }
+    const rect = trigger.getBoundingClientRect();
+    const margin = 8;
+    const width = Math.min(MENU_WIDTHS[menu], window.innerWidth - margin * 2);
+    const top = rect.bottom + 6;
+    const available = Math.max(120, window.innerHeight - top - margin);
+    const maxHeight =
+      menu === 'symbol'
+        ? Math.min(window.innerHeight * 0.7, available)
+        : menu === 'compare'
+          ? Math.min(320, available)
+          : available;
+    setMenuAnchor({
+      top,
+      left: Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin)),
+      maxHeight,
+    });
+    setOpenMenu(menu);
+  };
 
   const menuStyle = {
     backgroundColor: 'var(--bg-elevated)',
@@ -240,7 +303,7 @@ export function ChartTopBar({
       <div className="relative shrink-0">
         <button
           type="button"
-          onClick={() => toggleMenu('symbol')}
+          onClick={(event) => toggleMenu('symbol', event.currentTarget)}
           aria-haspopup="listbox"
           aria-expanded={openMenu === 'symbol'}
           className="btn-press inline-flex h-8 items-center gap-2 rounded-lg border px-2.5 text-xs font-semibold"
@@ -267,10 +330,10 @@ export function ChartTopBar({
           <ChevronDown className="h-3 w-3" style={{ color: 'var(--text-muted)' }} />
         </button>
 
-        {openMenu === 'symbol' && (
+        {openMenu === 'symbol' && menuAnchor && (
           <div
-            className="absolute top-10 left-0 z-50 flex max-h-[70vh] w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl border shadow-2xl"
-            style={menuStyle}
+            className="fixed z-50 flex w-80 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl border shadow-2xl"
+            style={{ ...menuStyle, top: menuAnchor.top, left: menuAnchor.left, maxHeight: menuAnchor.maxHeight }}
             role="listbox"
             aria-label="Symbols"
           >
@@ -295,7 +358,7 @@ export function ChartTopBar({
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && filteredSymbols.length > 0) {
                       onSelectSymbol(filteredSymbols[0].id);
-                      setOpenMenu(null);
+                      closeMenu();
                     }
                   }}
                 />
@@ -327,7 +390,7 @@ export function ChartTopBar({
                           }}
                           onClick={() => {
                             onSelectSymbol(item.id);
-                            setOpenMenu(null);
+                            closeMenu();
                           }}
                         >
                           <span className="min-w-0">
@@ -396,7 +459,7 @@ export function ChartTopBar({
       <div className="relative shrink-0">
         <button
           type="button"
-          onClick={() => toggleMenu('type')}
+          onClick={(event) => toggleMenu('type', event.currentTarget)}
           aria-haspopup="menu"
           aria-expanded={openMenu === 'type'}
           title="Chart type"
@@ -410,8 +473,12 @@ export function ChartTopBar({
           <span className="hidden sm:inline">{activeChartType.label}</span>
           <ChevronDown className="h-3 w-3" />
         </button>
-        {openMenu === 'type' && (
-          <div className="absolute top-10 left-0 z-50 w-44 rounded-xl border p-1 shadow-2xl" style={menuStyle} role="menu">
+        {openMenu === 'type' && menuAnchor && (
+          <div
+            className="fixed z-50 w-44 overflow-y-auto rounded-xl border p-1 shadow-2xl"
+            style={{ ...menuStyle, top: menuAnchor.top, left: menuAnchor.left, maxHeight: menuAnchor.maxHeight }}
+            role="menu"
+          >
             {CHART_TYPES.map(({ id, label, Icon }) => (
               <button
                 key={id}
@@ -422,7 +489,7 @@ export function ChartTopBar({
                 style={{ backgroundColor: chartType === id ? 'var(--highlight-soft)' : 'transparent' }}
                 onClick={() => {
                   onSelectChartType(id);
-                  setOpenMenu(null);
+                  closeMenu();
                 }}
               >
                 <span className="inline-flex items-center gap-2">
@@ -440,7 +507,7 @@ export function ChartTopBar({
       <div className="relative shrink-0">
         <button
           type="button"
-          onClick={() => toggleMenu('indicators')}
+          onClick={(event) => toggleMenu('indicators', event.currentTarget)}
           aria-haspopup="menu"
           aria-expanded={openMenu === 'indicators'}
           title="Indicators"
@@ -459,10 +526,10 @@ export function ChartTopBar({
             {enabledIndicatorCount}
           </span>
         </button>
-        {openMenu === 'indicators' && (
+        {openMenu === 'indicators' && menuAnchor && (
           <div
-            className="absolute top-10 left-0 z-50 w-64 rounded-xl border p-1.5 shadow-2xl"
-            style={menuStyle}
+            className="fixed z-50 w-64 overflow-y-auto rounded-xl border p-1.5 shadow-2xl"
+            style={{ ...menuStyle, top: menuAnchor.top, left: menuAnchor.left, maxHeight: menuAnchor.maxHeight }}
             role="menu"
           >
             {INDICATOR_CATALOG.map((meta) => {
@@ -502,7 +569,7 @@ export function ChartTopBar({
                 className={menuItemClass}
                 style={{ color: 'var(--highlight)' }}
                 onClick={() => {
-                  setOpenMenu(null);
+                  closeMenu();
                   onOpenIndicators();
                 }}
               >
@@ -517,7 +584,7 @@ export function ChartTopBar({
       <div className="relative hidden shrink-0 sm:block">
         <button
           type="button"
-          onClick={() => toggleMenu('compare')}
+          onClick={(event) => toggleMenu('compare', event.currentTarget)}
           aria-haspopup="menu"
           aria-expanded={openMenu === 'compare'}
           title="Overlay a comparison symbol"
@@ -535,10 +602,10 @@ export function ChartTopBar({
           <GitCompareArrows className="h-3.5 w-3.5" />
           <span className="hidden md:inline">{compareSymbol ? compareSymbol.label : 'Compare'}</span>
         </button>
-        {openMenu === 'compare' && (
+        {openMenu === 'compare' && menuAnchor && (
           <div
-            className="absolute top-10 left-0 z-50 max-h-80 w-56 overflow-y-auto rounded-xl border p-1 shadow-2xl"
-            style={menuStyle}
+            className="fixed z-50 w-56 overflow-y-auto rounded-xl border p-1 shadow-2xl"
+            style={{ ...menuStyle, top: menuAnchor.top, left: menuAnchor.left, maxHeight: menuAnchor.maxHeight }}
             role="menu"
           >
             <button
@@ -549,7 +616,7 @@ export function ChartTopBar({
               style={{ backgroundColor: compareSymbolId === null ? 'var(--highlight-soft)' : 'transparent' }}
               onClick={() => {
                 onSetCompare(null);
-                setOpenMenu(null);
+                closeMenu();
               }}
             >
               <span>None</span>
@@ -566,7 +633,7 @@ export function ChartTopBar({
                 style={{ backgroundColor: compareSymbolId === item.id ? 'var(--highlight-soft)' : 'transparent' }}
                 onClick={() => {
                   onSetCompare(item.id);
-                  setOpenMenu(null);
+                  closeMenu();
                 }}
               >
                 <span className="truncate">
@@ -586,7 +653,7 @@ export function ChartTopBar({
       <div className="relative shrink-0">
         <button
           type="button"
-          onClick={() => toggleMenu('layout')}
+          onClick={(event) => toggleMenu('layout', event.currentTarget)}
           aria-haspopup="menu"
           aria-expanded={openMenu === 'layout'}
           title="Chart layout"
@@ -599,8 +666,12 @@ export function ChartTopBar({
           <LayoutGrid className="h-3.5 w-3.5" />
           <ChevronDown className="h-3 w-3" />
         </button>
-        {openMenu === 'layout' && (
-          <div className="absolute top-10 left-0 z-50 w-44 rounded-xl border p-1 shadow-2xl" style={menuStyle} role="menu">
+        {openMenu === 'layout' && menuAnchor && (
+          <div
+            className="fixed z-50 w-44 overflow-y-auto rounded-xl border p-1 shadow-2xl"
+            style={{ ...menuStyle, top: menuAnchor.top, left: menuAnchor.left, maxHeight: menuAnchor.maxHeight }}
+            role="menu"
+          >
             {LAYOUTS.map((item) => (
               <button
                 key={item.id}
@@ -611,7 +682,7 @@ export function ChartTopBar({
                 style={{ backgroundColor: layout === item.id ? 'var(--highlight-soft)' : 'transparent' }}
                 onClick={() => {
                   onLayoutChange(item.id);
-                  setOpenMenu(null);
+                  closeMenu();
                 }}
               >
                 <span className="inline-flex items-center gap-2">
