@@ -41,6 +41,7 @@ import {
   RotateCcw,
   SkipBack,
   SkipForward,
+  Timer,
   X,
 } from 'lucide-react';
 import { readCachedBars, writeCachedBars } from '../../chart/barCache';
@@ -57,7 +58,12 @@ import {
   getTimeframeOption,
   VENUE_LABELS,
 } from '../../chart/symbols';
-import { formatCrosshairTime, formatTickMark } from '../../chart/time';
+import {
+  candleRemainingMs,
+  formatCandleCountdown,
+  formatCrosshairTime,
+  formatTickMark,
+} from '../../chart/time';
 import type { ScreenPoint } from '../../chart/drawings';
 import type {
   ChartPaneConfig,
@@ -184,6 +190,7 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
   const [hoverCandle, setHoverCandle] = useState<OhlcCandle | null>(null);
   const [replayIndex, setReplayIndex] = useState<number | null>(null);
   const [replayPlaying, setReplayPlaying] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const wrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -472,7 +479,7 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
         textColor: pal.text,
         fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         fontSize: 12,
-        attributionLogo: true,
+        attributionLogo: false,
       },
       grid: settings.showGrid
         ? { vertLines: { color: pal.grid }, horzLines: { color: pal.grid } }
@@ -1335,6 +1342,14 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
     replayPlaying,
   ]);
 
+  // Tick the candle close countdown while the live candle is on screen.
+  useEffect(() => {
+    setNowMs(Date.now());
+    if (streamStatus !== 'live' || replayIndex !== null) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, [streamStatus, replayIndex, timeframe, symbolId]);
+
   // ---------------------------------------------------------------------------
   // Derived legend values.
   // ---------------------------------------------------------------------------
@@ -1351,6 +1366,27 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
   const displayTimeText = displayCandle
     ? formatCrosshairTime(displayCandle.time as Time, settings.timezone)
     : null;
+
+  // Current-candle close countdown, anchored beneath the live price label.
+  const timeframeMs = rangeToTimeframeMs(timeframe);
+  const liveTimerVisible =
+    streamStatus === 'live' && replayIndex === null && latestCandle !== null;
+  const liveTimerText = liveTimerVisible
+    ? formatCandleCountdown(candleRemainingMs(timeframeMs, nowMs))
+    : '';
+  const liveTimerTop = (() => {
+    if (!liveTimerVisible || !latestCandle) return null;
+    const chart = chartRef.current;
+    const series = mainSeriesRef.current;
+    if (!chart || !series) return null;
+    const y = series.priceToCoordinate(latestCandle.close);
+    if (y === null || !Number.isFinite(y)) return null;
+    const paneHeight = chart.paneSize(0).height;
+    if (paneHeight <= 0) return null;
+    const below = y + 12;
+    return below + 20 <= paneHeight ? below : Math.max(4, y - 25);
+  })();
+  const liveTimerUp = latestCandle ? latestCandle.close >= latestCandle.open : true;
 
   const indicatorChips: Array<{ key: string; label: string; value: string; color: string }> = [];
   if (displayCandle) {
@@ -1604,6 +1640,32 @@ export const ChartPane = forwardRef<ChartPaneHandle, ChartPaneProps>(function Ch
           </div>
         )}
       </div>
+
+      {/* Current-candle close countdown, attached under the live price label */}
+      {liveTimerTop !== null && latestCandle && (
+        <div
+          className="pointer-events-none absolute z-20 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] leading-none font-semibold tabular-nums"
+          style={{
+            top: liveTimerTop,
+            right: 2,
+            backgroundColor: hexToRgba(palette.background, 0.92),
+            color: palette.textStrong,
+            border: `1px solid ${hexToRgba(liveTimerUp ? palette.up : palette.down, 0.65)}`,
+            boxShadow: `0 1px 6px ${hexToRgba('#000000', 0.35)}`,
+            backdropFilter: 'blur(4px)',
+          }}
+          role="timer"
+          aria-label={`Candle closes in ${liveTimerText}`}
+          title={`Time remaining in the current ${timeframe} candle`}
+        >
+          <Timer
+            className="h-3 w-3 shrink-0"
+            style={{ color: liveTimerUp ? palette.up : palette.down }}
+            aria-hidden="true"
+          />
+          <span>{liveTimerText}</span>
+        </div>
+      )}
 
       {/* Replay transport */}
       {replayIndex !== null && (

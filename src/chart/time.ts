@@ -116,3 +116,21 @@ export function formatCandleTime(timeSec: number, timeZone: string): string {
   const p = getZonedParts(new Date(timeSec * 1000), timeZone);
   return `${p.monthShort} ${Number(p.day)} ${p.hour}:${p.minute}`;
 }
+
+/** Milliseconds left until the current timeframe candle closes (aligned to the epoch). */
+export function candleRemainingMs(timeframeMs: number, nowMs = Date.now()): number {
+  if (!Number.isFinite(timeframeMs) || timeframeMs <= 0) return 0;
+  const elapsed = ((nowMs % timeframeMs) + timeframeMs) % timeframeMs;
+  return Math.max(0, timeframeMs - elapsed);
+}
+
+/** Format a candle countdown as MM:SS, or HH:MM:SS for daily candles. */
+export function formatCandleCountdown(ms: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+  return hours > 0 ? `${String(hours).padStart(2, '0')}:${mm}:${ss}` : `${mm}:${ss}`;
+}
